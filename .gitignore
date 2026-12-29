@@ -1,0 +1,14 @@
+/.build/
+/nox-alarm
+/dist/
+/core
+/core.*
+*.o
+*.a
+*.log
+*.conf
+*.ini
+*.tmp
+*~
+.env
+.env.*
