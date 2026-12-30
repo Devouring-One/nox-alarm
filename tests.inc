@@ -209,9 +209,12 @@ int runTests(Window &w, const QString &configPath) {
     assert(w.games.topLevelItem(0)->text(6).isEmpty() && w.games.topLevelItem(0)->text(15).isEmpty());
     assert(w.games.topLevelItem(0)->text(4) == "37" && w.games.isColumnHidden(4));
     assert(w.hosts.topLevelItem(0)->text(7) == "37" && w.hosts.isColumnHidden(7));
-    assert(w.players.isColumnHidden(2) && w.players.topLevelItem(0)->text(7) == "ABC");
-    assert(w.players.topLevelItem(0)->text(1) == "Вне игры");
-    assert(w.players.topLevelItem(1)->text(1) == "В игре у B");
+    const auto outside = w.players.findItems("a", Qt::MatchExactly);
+    const auto guests = w.players.findItems("Guest", Qt::MatchExactly);
+    assert(outside.size() == 1 && guests.size() == 1);
+    assert(w.players.isColumnHidden(2) && outside.first()->text(7) == "ABC");
+    assert(outside.first()->text(1) == "Вне игры");
+    assert(guests.first()->text(1) == "В игре у B");
     auto *notification = w.findChild<QProcess *>();
     assert(notification && notification->arguments().last() == "Игрок появился онлайн: Guest");
     assert(notification->waitForFinished() && notification->exitCode() == 0);
