@@ -6,7 +6,7 @@ network, games being created/closed, and player-count thresholds being crossed.
 ## Run
 
 ```sh
-~/src/nox-alarm/nox-alarm
+./nox-alarm
 ```
 
 Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
