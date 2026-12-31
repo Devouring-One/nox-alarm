@@ -55,15 +55,15 @@ class Window : public QWidget {
             status.setText(ui("Fetching XWIS data…", "Получение данных XWIS…", "XWIS 데이터 가져오는 중…"));
             return;
         case State::Updated:
-            status.setText(ui("XWIS · Updated at %1 · Every 60 s", "XWIS · Обновлено в %1 · Интервал 60 с",
-                              "XWIS · %1 업데이트 · 60초 간격").arg(lastUpdate));
+            status.setText(ui("XWIS · Updated at %1 · Every %2 s", "XWIS · Обновлено в %1 · Интервал %2 с",
+                              "XWIS · %1 업데이트 · %2초 간격").arg(lastUpdate).arg(prefs.interval));
             return;
         case State::BadFormat: reason = ui("Unknown XWIS format", "Неизвестный формат XWIS", "알 수 없는 XWIS 형식"); break;
         case State::NetworkError: reason = ui("XWIS unavailable", "XWIS недоступен", "XWIS에 연결할 수 없습니다"); break;
         case State::MissingCurl: reason = ui("Could not start curl", "Не удалось запустить curl", "curl 실행 실패"); break;
         }
         if (!lastUpdate.isEmpty()) reason += ui(" · Data from ", " · Данные на ", " · 마지막 업데이트 ") + lastUpdate;
-        status.setText(reason + ui(" · Retrying in a minute", " · Повтор через минуту", " · 1분 후 다시 시도"));
+        status.setText(reason + ui(" · Retrying in %1 s", " · Повтор через %1 с", " · %1초 후 다시 시도").arg(prefs.interval));
     }
 
     void translateUi() {
@@ -306,6 +306,7 @@ class Window : public QWidget {
 
     void applySettings() {
         if (language != prefs.locale) translateUi();
+        if (timer.isActive() && timer.interval() != prefs.interval * 1000) timer.start(prefs.interval * 1000);
         if (!prefs.save()) status.setText(ui("Could not save settings", "Не удалось сохранить настройки", "설정 저장 실패"));
         applyColumns();
         render();
@@ -427,7 +428,7 @@ public:
 
     void start() {
         showAtStartup(QCoreApplication::arguments().contains("--autostart"));
-        timer.start(60000);
+        timer.start(prefs.interval * 1000);
         fetch();
     }
 

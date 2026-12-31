@@ -71,6 +71,7 @@ struct Preferences {
     std::array<QString, SoundCount> sounds;
     std::array<int, TableCount> visible{3, 3, 15};
     bool sound = false, hideHosts = false, hideIgnored = false, startInTray = false;
+    int interval = 60;
     QStringList ignored;
     QVariantMap thresholds;
 
@@ -94,6 +95,8 @@ struct Preferences {
         startInTray = s.value("startInTray", false).toBool();
         hideHosts = s.value("hideHosts", false).toBool();
         hideIgnored = s.value("hideIgnored", false).toBool();
+        interval = s.value("interval", 60).toInt();
+        if (interval != 30 && interval != 60) interval = 60;
         ignored = s.value("ignored").toStringList();
         thresholds = s.value("thresholds").toMap();
     }
@@ -108,6 +111,7 @@ struct Preferences {
         s.setValue("startInTray", startInTray);
         s.setValue("hideHosts", hideHosts);
         s.setValue("hideIgnored", hideIgnored);
+        s.setValue("interval", interval);
         s.setValue("ignored", ignored);
         s.setValue("thresholds", thresholds);
         s.sync();

@@ -59,7 +59,7 @@ class SettingsDialog : public QDialog {
     std::array<QCheckBox *, EventCount> events;
     std::array<QListWidget *, TableCount> fields;
     std::array<QComboBox *, SoundCount> choices;
-    QComboBox languages;
+    QComboBox languages, pollInterval;
     const bool wasEnabled = Autostart::enabled();
     QCheckBox autostart{ui("Start Nox Alarm at login", "Автозапуск", "로그인 시 Nox Alarm 시작")};
     QCheckBox inTray{ui("Start in the tray", "Запускать в трей", "트레이에서 시작")};
@@ -107,6 +107,15 @@ public:
         languageRow->addWidget(&languages);
         languageRow->addStretch();
         general->addLayout(languageRow);
+        auto *pollRow = new QHBoxLayout;
+        pollRow->addWidget(new QLabel(ui("Check interval", "Интервал проверки", "확인 간격")));
+        pollInterval.setObjectName("pollInterval");
+        pollInterval.addItem(ui("30 seconds", "30 секунд", "30초"), 30);
+        pollInterval.addItem(ui("60 seconds", "60 секунд", "60초"), 60);
+        pollInterval.setCurrentIndex(prefs.interval == 30 ? 0 : 1);
+        pollRow->addWidget(&pollInterval);
+        pollRow->addStretch();
+        general->addLayout(pollRow);
         general->addWidget(new QLabel(ui("<b>Plasma notifications</b>", "<b>Уведомления Plasma</b>", "<b>Plasma 알림</b>")));
         for (int i = 0; i < EventCount; ++i) {
             events[i] = new QCheckBox(eventLabel(i));
@@ -274,6 +283,7 @@ public:
 
     void apply(Preferences &prefs) {
         prefs.locale = static_cast<Language>(languages.currentIndex());
+        prefs.interval = pollInterval.currentData().toInt();
         for (int i = 0; i < EventCount; ++i) prefs.events[i] = events[i]->isChecked();
         for (int i = 0; i < SoundCount; ++i) prefs.sounds[i] = choices[i]->currentData().toString();
         for (int t = 0; t < TableCount; ++t) {

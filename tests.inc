@@ -240,9 +240,12 @@ int runTests(Window &w, const QString &configPath) {
     name->setText("GUEST");
     name->returnPressed();
     for (auto *box : dialog.findChildren<QCheckBox *>()) box->setChecked(true);
+    for (auto *combo : dialog.findChildren<QComboBox *>())
+        if (combo->objectName() == "pollInterval") combo->setCurrentIndex(0);
     dialog.apply(w.prefs);
     w.applySettings();
     const Preferences saved;
+    assert(saved.interval == 30);
     assert(saved.events == w.prefs.events && saved.sound && saved.hideIgnored && saved.hideHosts);
     assert(saved.ignored == QStringList({"gUest"}));
     assert(saved.thresholds == QVariantMap({{"#B's_game", 0}}));
