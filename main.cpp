@@ -15,9 +15,40 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QDebug>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMessageBox>
+#include <QTemporaryDir>
+#include <algorithm>
 
 extern "C" char *parse_xwis(const char *, size_t);
 extern "C" void free_xwis(char *);
+
+#ifndef NOX_VERSION
+#define NOX_VERSION "unknown"
+#endif
+
+static int compareVersions(const QString &a, const QString &b) {
+    const auto parts = [](QString s) {
+        if (s.startsWith(QLatin1Char('v'))) s.remove(0, 1);
+        QList<int> out;
+        for (const auto &p : s.split(QLatin1Char('.'))) {
+            bool ok;
+            const int n = p.split(QLatin1Char('-')).first().toInt(&ok);
+            out.append(ok ? n : 0);
+        }
+        return out;
+    };
+    const auto x = parts(a), y = parts(b);
+    for (int i = 0; i < std::max(x.size(), y.size()); ++i) {
+        const int left = i < x.size() ? x[i] : 0;
+        const int right = i < y.size() ? y[i] : 0;
+        if (left != right) return left < right ? -1 : 1;
+    }
+    return 0;
+}
 
 static QString location(const QString &channel) {
     if (channel.isEmpty()) return ui("Not in a game", "Вне игры", "게임 밖");
@@ -37,7 +68,12 @@ class Window : public QWidget {
     QTabWidget tabs;
     QTreeWidget players, hosts, games;
     Preferences prefs;
-    QPushButton refresh, options, minimize, quit;
+    QPushButton refresh, options, minimize, quit, updates;
+    QProcess updater;
+    QTemporaryDir updateDir;
+    QString pendingTag;
+    enum class UpdateStage { None, Check, Archive, Checksum, Extract };
+    UpdateStage updateStage = UpdateStage::None;
     QLabel heading, status;
     QAction *openAction, *refreshAction, *quitAction;
     Snapshot current;
@@ -71,6 +107,7 @@ class Window : public QWidget {
         heading.setText(ui("<h2>Nox Online</h2>", "<h2>Nox в сети</h2>", "<h2>Nox 온라인</h2>"));
         options.setText(ui("Settings", "Настройки", "설정"));
         refresh.setText(ui("Refresh", "Обновить", "새로 고침"));
+        updates.setText(ui("Check for updates", "Проверить обновления", "업데이트 확인"));
         minimize.setText(ui("Minimize to tray", "Свернуть в трей", "트레이로 최소화"));
         minimize.setToolTip(ui("Minimize to the taskbar if the tray is unavailable",
             "Если трей недоступен, свернуть на панель задач", "트레이를 사용할 수 없으면 작업 표시줄로 최소화합니다"));
@@ -129,6 +166,152 @@ class Window : public QWidget {
         refresh.setEnabled(true);
         state = reason;
         updateStatus();
+    }
+
+    static QString releaseUrl(const QString &tag) {
+        return "https://github.com/Devouring-One/nox-alarm/releases/download/" + tag
+             + "/nox-alarm-linux-x86_64.tar.gz";
+    }
+
+    void checkUpdates() {
+        if (QString::fromLatin1(NOX_VERSION) == "unknown") {
+            QMessageBox::information(this, "Nox Alarm", ui(
+                "This build carries no version information.",
+                "В этой сборке нет информации о версии.",
+                "이 빌드에는 버전 정보가 없습니다."));
+            return;
+        }
+        if (updater.state() != QProcess::NotRunning) return;
+        updates.setEnabled(false);
+        updateStage = UpdateStage::Check;
+        updater.start("curl", {"-q", "--compressed", "-fLSs", "--max-time", "12",
+                               "https://api.github.com/repos/Devouring-One/nox-alarm/releases/latest"});
+    }
+
+    void downloadUpdate() {
+        updateDir = QTemporaryDir();
+        if (!updateDir.isValid()) {
+            updates.setEnabled(true);
+            QMessageBox::warning(this, "Nox Alarm", ui(
+                "Could not create a temporary folder.",
+                "Не удалось создать временную папку.",
+                "임시 폴더를 만들 수 없습니다."));
+            return;
+        }
+        updateStage = UpdateStage::Archive;
+        updater.start("curl", {"-q", "-fLSs", "--max-time", "300", "-o",
+                               updateDir.filePath("archive.tar.gz"), releaseUrl(pendingTag)});
+    }
+
+    bool verifyUpdate() {
+        QFile expected(updateDir.filePath("archive.sha256"));
+        if (!expected.open(QIODevice::ReadOnly)) return false;
+        const auto want = QString::fromUtf8(expected.readAll()).split(' ').first().trimmed();
+        QFile archive(updateDir.filePath("archive.tar.gz"));
+        if (!archive.open(QIODevice::ReadOnly)) return false;
+        const auto got = QString::fromLatin1(
+            QCryptographicHash::hash(archive.readAll(), QCryptographicHash::Sha256).toHex());
+        return !want.isEmpty() && want == got;
+    }
+
+    bool replaceBinary() {
+        const auto fresh = updateDir.filePath("nox-alarm-linux-x86_64/nox-alarm");
+        const auto target = QCoreApplication::applicationFilePath();
+        const auto backup = target + ".old";
+        QFile::remove(backup);
+        if (!QFile::rename(target, backup)) return false;
+        const bool done = QFile::copy(fresh, target)
+            && QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                | QFileDevice::ExeOwner | QFileDevice::ReadGroup | QFileDevice::ExeGroup
+                | QFileDevice::ReadOther | QFileDevice::ExeOther);
+        if (!done) {
+            QFile::remove(target);
+            QFile::rename(backup, target);
+            return false;
+        }
+        QFile::remove(backup);
+        return QProcess::startDetached(target);
+    }
+
+    void updateFinished(int code, QProcess::ExitStatus exitStatus) {
+        const bool ok = !code && exitStatus == QProcess::NormalExit;
+        const auto output = updater.readAllStandardOutput();
+        const auto failCheck = [this] {
+            updates.setEnabled(true);
+            QMessageBox::warning(this, "Nox Alarm", ui(
+                "Could not check for updates.",
+                "Не удалось проверить обновления.",
+                "업데이트를 확인할 수 없습니다."));
+        };
+        const auto failDownload = [this] {
+            updates.setEnabled(true);
+            QMessageBox::warning(this, "Nox Alarm", ui(
+                "Could not download the update.",
+                "Не удалось загрузить обновление.",
+                "업데이트를 다운로드할 수 없습니다."));
+        };
+        switch (updateStage) {
+        case UpdateStage::Check: {
+            updateStage = UpdateStage::None;
+            if (!ok) return failCheck();
+            const auto tag = QJsonDocument::fromJson(output).object().value("tag_name").toString();
+            if (tag.isEmpty()) return failCheck();
+            if (compareVersions(tag, NOX_VERSION) <= 0) {
+                updates.setEnabled(true);
+                QMessageBox::information(this, "Nox Alarm", ui(
+                    "Version %1 is the latest.",
+                    "У вас последняя версия %1.",
+                    "최신 버전 %1입니다.").arg(tag));
+                return;
+            }
+            pendingTag = tag;
+            if (QMessageBox::question(this, "Nox Alarm", ui(
+                    "Version %1 is available (you have %2). Install it now?",
+                    "Доступна версия %1 (у вас %2). Установить сейчас?",
+                    "버전 %1을 사용할 수 있습니다(현재 %2). 설치할까요?")
+                    .arg(pendingTag, QString::fromLatin1(NOX_VERSION)))
+                != QMessageBox::Yes) {
+                updates.setEnabled(true);
+                return;
+            }
+            downloadUpdate();
+            return;
+        }
+        case UpdateStage::Archive:
+            if (!ok) return failDownload();
+            updateStage = UpdateStage::Checksum;
+            updater.start("curl", {"-q", "-fLSs", "--max-time", "30", "-o",
+                                   updateDir.filePath("archive.sha256"),
+                                   releaseUrl(pendingTag) + ".sha256"});
+            return;
+        case UpdateStage::Checksum:
+            if (!ok) return failDownload();
+            if (!verifyUpdate()) {
+                updates.setEnabled(true);
+                QMessageBox::warning(this, "Nox Alarm", ui(
+                    "The update archive failed verification.",
+                    "Архив обновления не прошёл проверку.",
+                    "업데이트 압축 파일 검증에 실패했습니다."));
+                return;
+            }
+            updateStage = UpdateStage::Extract;
+            updater.start("tar", {"-xzf", updateDir.filePath("archive.tar.gz"), "-C", updateDir.path()});
+            return;
+        case UpdateStage::Extract:
+            updateStage = UpdateStage::None;
+            if (ok && replaceBinary()) {
+                qApp->quit();
+                return;
+            }
+            updates.setEnabled(true);
+            QMessageBox::warning(this, "Nox Alarm", ui(
+                "Could not install the update. Check that the binary is writable.",
+                "Не удалось установить обновление. Проверьте, что бинарный файл доступен для записи.",
+                "업데이트를 설치할 수 없습니다. 실행 파일의 쓰기 권한을 확인하세요."));
+            return;
+        case UpdateStage::None:
+            return;
+        }
     }
 
     void playNext() {
@@ -335,6 +518,10 @@ public:
         bar->addStretch();
         bar->addWidget(&options);
         connect(&options, &QPushButton::clicked, this, &Window::settings);
+        bar->addWidget(&updates);
+        connect(&updates, &QPushButton::clicked, this, &Window::checkUpdates);
+        connect(&updater, &QProcess::finished, this,
+                [this](int code, auto exit) { updateFinished(code, exit); });
         bar->addWidget(&refresh);
         layout->addLayout(bar);
         layout->addWidget(&tabs);
@@ -419,6 +606,11 @@ public:
             curl.disconnect(this);
             curl.kill();
             curl.waitForFinished();
+        }
+        if (updater.state() != QProcess::NotRunning) {
+            updater.disconnect(this);
+            updater.kill();
+            updater.waitForFinished();
         }
     }
 

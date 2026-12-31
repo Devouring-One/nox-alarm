@@ -181,9 +181,17 @@ int runTests(Window &w, const QString &configPath) {
     assert(w.status.text().contains("Неизвестный формат XWIS"));
     assert(w.minimize.text() == "Свернуть в трей" && w.options.text() == "Настройки");
     assert(!w.findChild<QProcess *>());
+    assert(w.updates.text() == "Проверить обновления");
     w.initialized = false;
     testListings();
     testEvents();
+    assert(compareVersions("v1.2.3", "v1.2.2") > 0);
+    assert(compareVersions("1.10.0", "1.9.0") > 0);
+    assert(compareVersions("v1.0", "1.0.0") == 0);
+    assert(compareVersions("v2", "v1.9.9") > 0);
+    assert(compareVersions("v1.0.1-rc1", "v1.0.1") == 0);
+    assert(compareVersions("v0.9", "v1.0") < 0);
+    assert(compareVersions("unknown", "v0.0.1") < 0);
     assert(w.tabs.widget(0) == &w.games && w.tabs.currentWidget() == &w.games);
     assert(w.tabs.widget(1) == &w.players && w.tabs.widget(2) == &w.hosts);
     QTemporaryDir dir;

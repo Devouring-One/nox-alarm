@@ -14,7 +14,8 @@ Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
 
 ## How it works
 
-- Polls `http://xwis.net/nox/online` once a minute. The source is plain HTTP,
+- Polls `http://xwis.net/nox/online` every 30 or 60 seconds (selectable in
+  settings). The source is plain HTTP,
   so data authenticity is not guaranteed. The Rust parser reads literals only
   (no JavaScript execution).
 - Shows Nox records (SKU 16 and 37). The host is matched by name against the
@@ -23,6 +24,9 @@ Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
   a system tray is available.
 - Events are configurable per type in settings; the first successful snapshot
   never triggers notifications.
+- **Check for updates** compares the embedded version against the latest
+  GitHub release and, on request, downloads and installs it in place (the
+  archive is verified with SHA-256 before the binary is replaced).
 
 ## Settings
 
@@ -31,7 +35,7 @@ Stored in `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
 
 - **Events and display** — autostart at login (with optional start-in-tray),
   toggles for join/leave, game enter/leave and game create/close events,
-  hide the hosts tab, sound for all notifications. Interface language
+  hide the hosts tab, polling interval (30/60 s), sound for all notifications. Interface language
   (English / Русский / 한국어) changes immediately.
 - **Counts** — per-server thresholds: alert when the XWIS channel player count
   (excluding the host) crosses from ≤ X to > X. Ignored players count toward

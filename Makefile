@@ -3,7 +3,8 @@ PKG_CONFIG ?= pkg-config
 QT_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags Qt6Widgets)
 QT_LIBS ?= $(shell $(PKG_CONFIG) --libs Qt6Widgets)
 CXXFLAGS ?= -O2 -Wall -Wextra
-FLAGS = $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC $(QT_CFLAGS)
+VERSION := $(shell git describe --tags --abbrev=0 2>/dev/null || echo unknown)
+FLAGS = $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC $(QT_CFLAGS) -DNOX_VERSION='"$(VERSION)"'
 LIBS = $(QT_LIBS) -ldl -lpthread $(LDLIBS)
 SOURCES := main.cpp monitor.h preferences.h .build/libxwis.a
 PACKAGE := nox-alarm-linux-x86_64
