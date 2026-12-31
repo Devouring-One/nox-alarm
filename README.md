@@ -1,178 +1,70 @@
-# Nox Alarm для KDE Plasma
+# Nox Alarm for KDE Plasma
 
-Монитор игроков и игр Nox на XWIS с треем, уведомлениями и звуками.
-Интерфейс на C++17 и Qt 6 Widgets, парсер на Rust. Wine и файлы игры не нужны.
+Monitors XWIS Nox servers and notifies you about players joining/leaving the
+network, games being created/closed, and player-count thresholds being crossed.
 
-## Установка для Linux x86-64
-
-Сборка GitHub Actions рассчитана на Ubuntu 24.04 x86-64 с системными Qt 6.4,
-glibc и libstdc++. Это не статическая сборка: на других дистрибутивах нужны
-совместимые версии библиотек, модули Qt для графической сессии и работающий
-пользовательский D-Bus. При ошибках ABI соберите из исходников на своей системе.
-Не подменяйте системную Qt библиотеками от другой версии.
-
-Зависимости для Ubuntu 24.04:
+## Run
 
 ```sh
-sudo apt update
-sudo apt install libqt6widgets6t64 qt6-qpa-plugins qt6-wayland curl libnotify-bin \
-  pulseaudio-utils sound-theme-freedesktop
+~/src/nox-alarm/nox-alarm
 ```
 
-Для уведомлений нужен сервер уведомлений (например, Plasma), для звука —
-PulseAudio или совместимый сервер PipeWire Pulse. Для корейского текста
-при необходимости установите `fonts-noto-cjk`.
+Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
+(sound). No compiler needed to run.
 
-Скачайте архив и контрольную сумму из [Releases](https://github.com/Devouring-One/nox-alarm/releases)
-или распакуйте ZIP артефакта успешной сборки из [Actions](https://github.com/Devouring-One/nox-alarm/actions).
-В каталоге с обоими файлами выполните:
+## How it works
+
+- Polls `http://xwis.net/nox/online` once a minute. The source is plain HTTP,
+  so data authenticity is not guaranteed. The Rust parser reads literals only
+  (no JavaScript execution).
+- Shows Nox records (SKU 16 and 37). The host is matched by name against the
+  channel owner `#Name's_game`.
+- The app opens the Games tab; **Minimize to tray** hides it to the tray when
+  a system tray is available.
+- Events are configurable per type in settings; the first successful snapshot
+  never triggers notifications.
+
+## Settings
+
+Stored in `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
+(default `~/.config/NoxAlarm/Nox Alarm.conf`).
+
+- **Events and display** — autostart at login (with optional start-in-tray),
+  toggles for join/leave, game enter/leave and game create/close events,
+  hide the hosts tab, sound for all notifications. Interface language
+  (English / Русский / 한국어) changes immediately.
+- **Counts** — per-server thresholds: alert when the XWIS channel player count
+  (excluding the host) crosses from ≤ X to > X. Ignored players count toward
+  the total.
+- **Ignore** — per-player filtering of events and notifications; case-
+  insensitive. Also hides names in lists.
+- **Columns** — visible fields, sorting and per-tab drag-and-drop column order
+  for players, hosts and games tables.
+- **Sounds** — per-event sound selection (system, silent, or a file); short
+  WAV or Ogg Vorbis recommended. Only the path is stored.
+
+## Rebuilding
+
+`make` uses local Qt and Rust headers from `.build/usr`. To recreate that
+directory on Ubuntu 26.04 with `g++`, `make` and `libllvm21`:
 
 ```sh
-sha256sum -c nox-alarm-linux-x86_64.tar.gz.sha256
-tar -xzf nox-alarm-linux-x86_64.tar.gz
-install -Dm755 nox-alarm-linux-x86_64/nox-alarm "$HOME/.local/bin/nox-alarm"
-"$HOME/.local/bin/nox-alarm"
+mkdir -p .build
+(
+  cd .build || exit 1
+  apt download rustc-1.93 libstd-rust-1.93-dev libstd-rust-1.93 qt6-base-dev &&
+  for f in *.deb; do dpkg-deb -x "$f" . || exit 1; done
+)
+make
+make test
 ```
 
-Нужны Qt 6 Widgets, `curl`, для уведомлений `notify-send`, для звука `paplay`
-и звук `message-new-instant.oga` из темы Ocean или freedesktop. Компилятор для запуска не нужен.
-По умолчанию интерфейс на английском, в том числе при обновлении со старой версии.
-**Settings → Events and display → Language**: выберите **English**, **Русский**
-или **한국어** и нажмите **Save**. Язык меняется сразу, без перезапуска.
-В русском интерфейсе путь — **Настройки → События и вид → Язык → Сохранить**,
-в корейском — **설정 → 이벤트 및 표시 → 언어 → 저장**.
-Имена, серверные данные и пути к файлам не переводятся. Системное окно выбора
-файлов может использовать язык рабочего стола.
-
-При запуске открывается первая вкладка «Игры» (Games). Кнопка **Minimize to tray**
-внизу окна скрывает приложение в трее. Если трей недоступен, кнопка сворачивает
-окно на панель задач. При наличии системного трея штатное сворачивание
-и закрытие окна скрывают его. Вернуть окно можно
-щелчком по значку или через его меню. «Выйти» завершает процесс.
-
-Приложение раз в минуту получает `http://xwis.net/nox/online`. Источник использует HTTP:
-подлинность данных не гарантирована. Парсер Rust читает только литералы, не выполняя JavaScript.
-Показаны записи Nox (SKU 16 и 37). Хост определяется по совпадению имени с владельцем
-канала `#Name's_game`. Это не позволяет отличить всех ботов от людей.
-
-## Настройки
-
-Откройте **Настройки**, внесите изменения и нажмите **Сохранить**.
-
-- **Settings → Events and display → Start Nox Alarm at login** — запускать
-  приложение при входе в систему. По умолчанию автозапуск выключен.
-  Подпункт **Start in the tray** («Запускать в трей») доступен только при включённом
-  автозапуске. Он скрывает окно только при входе в систему и только
-  если трей уже доступен. Ручной запуск всегда открывает окно. Снимите первый
-  флажок и сохраните, чтобы убрать созданную приложением запись
-  `$XDG_CONFIG_HOME/autostart/nox-alarm.desktop` (обычно `~/.config/autostart/`).
-  Если переместили программу, выключите и снова включите автозапуск с сохранением
-  после каждого изменения, чтобы обновить путь.
-- **События и вид** — независимо включайте появление и выход из сети, вход в игру
-  и выход из неё, создание и закрытие игры. Здесь же можно скрыть вкладку хостов
-  и включить звук для всех уведомлений. Звук воспроизводится отдельно
-  после успешной отправки, поэтому режим «Не беспокоить» может его не заглушить.
-  Прежний флажок уведомлений соответствует появлению онлайн.
-- **Численность** — отметьте серверы и задайте X для каждого. Оповещение приходит
-  при переходе от X или меньше к строго большему числу игроков. Например, при X = 2
-  переход 2 → 3 вызовет сигнал, 3 → 4 нет. Хост не считается, игроки из игнора
-  учитываются. Правила остаются в списке и после закрытия игры. Выбор серверов
-  не ограничивает остальные события.
-- **Игнор** — введите имя и нажмите **Добавить**, либо выберите имя и **Удалить**.
-  Можно также щёлкнуть правой кнопкой по игроку или хосту в основном окне.
-  Регистр не важен. Игнор отключает личные события и уведомления о создании
-  и закрытии игры этим хостом. Отдельный флажок скрывает имена в списках,
-  но не удаляет сами игровые каналы.
-- **Столбцы** — отдельно для игроков, хостов и игр отметьте нужные поля.
-  В каждой таблице должен остаться хотя бы один столбец. У игроков и хостов
-  доступны имя, канал, ранг, победы, поражения, очки, клан и SKU, у игроков
-  также «Где сейчас». Щелчок по заголовку меняет сортировку. Чтобы переместить
-  столбец, перетащите его заголовок в самой таблице. Порядок сохраняется автоматически
-  отдельно для каждой вкладки, включая позиции временно скрытых столбцов.
-  Правый клик по строке работает и при скрытом имени.
-- **Звуки** — для каждого из шести событий и отдельно для превышения порога
-  выберите «Системный», «Без звука» или **Файл…**. **Прослушать** работает
-  независимо от общего переключателя. Поддержка форматов зависит от `paplay`
-  и libsndfile; рекомендуются короткие WAV или Ogg Vorbis. Сохраняется путь,
-  а не копия файла. Сигналы идут по очереди в порядке строк, один раз на тип
-  за опрос, даже если несколько серверов пересекли порог. Текстовая сводка одна.
-
-Настройки хранятся в `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
-(по умолчанию `~/.config/NoxAlarm/Nox Alarm.conf`).
-
-Если не слышно даже **Прослушать**, откройте настройки звука Plasma
-(`kcmshell6 kcm_pulseaudio`). В разделе **Воспроизведение** проверьте значок
-динамика у **Звуки уведомлений**. У этой категории отдельное отключение звука,
-даже при громкости 100%. Оба способа воспроизведения используют роль `event`.
-
-### Параметры игры
-
-В столбце **Описание** вкладки **Игры** для `G1P3` и `g1P3` показаны название,
-карта, режим, число игроков/лимит и доступ. Наведите указатель на ячейку, чтобы
-прочитать её целиком. Текстовые описания остаются текстовыми. Если запись повреждена,
-отображается «Недоступно (G1P3)», без подстановки параметров.
-
-В **Настройки → Столбцы → Игры** прокрутите список вниз. Кроме отдельных полей
-сводки доступны ограничения пинга в мс (не измерение задержки), запрещённые классы,
-порт, этап квеста, разрешение, флаги, маски заклинаний, оружия и брони, метка и версия.
-Значение порта 0 означает стандартный порт 18590.
-
-**Игроков в игре** — число из объявления сервера. **Число XWIS** — количество
-участников канала без хоста, включая игнорируемых. Только оно используется для
-порогов. В столбце **Игроки XWIS** показаны имена с учётом фильтра скрытия.
-Данные сервера и XWIS могут обновляться в разное время.
-
-Первый успешный снимок не вызывает уведомлений. При ошибках сохраняется последний
-успешный снимок. Изменение настроек не создаёт событий. Переход между играми
-считается выходом из одной и входом в другую. Если игрок появился сразу в игре,
-в сводку могут войти оба события. Изменения между двумя опросами могут остаться незамеченными.
-
-## Сборка из исходников
-
-Помимо зависимостей выше нужны GNU Make, C++17, `pkg-config`, заголовки Qt 6.4+
-и `rustc` с библиотекой `std`. Cargo и сторонние крейты не используются.
-Установите [rustup](https://rustup.rs/) и в каталоге клона выполните:
-
-```sh
-sudo apt install build-essential pkg-config qt6-base-dev desktop-file-utils
-rustup toolchain install 1.93.0 --profile minimal
-export RUSTUP_TOOLCHAIN=1.93.0
-make -j2 test
-./nox-alarm
-```
-
-Для нестандартных путей задайте `RUSTC`, `PKG_CONFIG_PATH` или `QT_CFLAGS`
-и `QT_LIBS`. При смене компилятора или Qt используйте чистый каталог сборки.
-`make package` создаёт в `dist/` архив с исполняемым файлом и `README.md`
-в каталоге `nox-alarm-linux-x86_64/` и отдельную сумму SHA-256.
-
-Для проверки декодирования живого снимка после `make test`:
+Verify decoding against a live snapshot:
 
 ```sh
 curl -q --compressed -fsS --max-time 12 http://xwis.net/nox/online | .build/ui-test --snapshot
 ```
 
-`make test` запускает Qt с `QT_QPA_PLATFORM=offscreen`, использует временные настройки и подменяет
-`notify-send` и `paplay` только в тестовом процессе.
-Для проверки настоящего трея выполните `.build/ui-test` в сеансе Plasma.
-Для явной проверки одного уведомления и звука через реальные `notify-send`
-и `paplay` запустите `.build/ui-test --live-audio` после `make test`.
-
-## GitHub Actions и релизы
-
-При push в ветку и при pull request workflow `Linux x86-64` собирает приложение,
-запускает тесты без дисплея, проверяет архив, права запуска и зависимости ELF.
-Артефакт `nox-alarm-linux-x86_64` содержит `.tar.gz` и `.tar.gz.sha256`.
-В архив не входят Qt, исходники, настройки или звуковые файлы.
-
-Чтобы опубликовать релиз, сопровождающий создаёт новый тег `v*` на нужном
-коммите и отправляет его на GitHub (пример, замените номер версии):
-
-```sh
-git tag -a v1.0.0 -m "Nox Alarm v1.0.0"
-git push origin refs/tags/v1.0.0
-```
-
-Только push такого тега запускает после успешной сборки отдельную задачу с
-`contents: write`. Она скачивает уже проверенный артефакт, сверяет SHA-256
-и публикует оба файла в GitHub Releases без повторной компиляции.
+The UI test briefly opens a window with temporary settings and stubs
+`notify-send`/`paplay` inside the test process. Use `.build/ui-test
+--live-audio` to check one real notification and sound.
