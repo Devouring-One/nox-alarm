@@ -17,6 +17,11 @@ static void testEvents() {
         "Создана игра: #Two", "Игра закрыта: #One"}));
     p.ignored = {"aLiCe", "guest"};
     assert(match.changes(lobby, p) == QStringList({"Игрок вышел из сети: Bob", "Создана игра: #One"}));
+    assert(p.ignores("ALICE") && p.ignores("Guest") && !p.ignores("Probe"));
+    p.ignored = {"probe*", "guest?"};
+    assert(p.ignores("Probe") && p.ignores("PROBE_123") && p.ignores("guest1"));
+    assert(!p.ignores("guest") && !p.ignores("robprobe"));
+    p.ignored = {"aLiCe", "guest"};
     p.events.fill(false);
     p.thresholds = {{"#one", 1}, {"#Two", 0}};
     const Snapshot one("G\t#One\t\t\nH\tOwner\t#One\nP\tAlice\t#One\n");

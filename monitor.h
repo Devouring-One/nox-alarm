@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QMap>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStringDecoder>
 #include <QStringList>
@@ -72,7 +73,17 @@ struct Preferences {
     QVariantMap thresholds;
 
     bool ignores(const QString &name) const {
-        return ignored.contains(name, Qt::CaseInsensitive);
+        for (const auto &pattern : ignored) {
+            if (!pattern.contains('*') && !pattern.contains('?')) {
+                if (!pattern.compare(name, Qt::CaseInsensitive)) return true;
+            } else {
+                const auto regexp = QRegularExpression::wildcardToRegularExpression(pattern);
+                if (QRegularExpression(regexp, QRegularExpression::CaseInsensitiveOption)
+                        .match(name).hasMatch())
+                    return true;
+            }
+        }
+        return false;
     }
 
     Preferences() {

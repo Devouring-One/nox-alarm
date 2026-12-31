@@ -174,7 +174,7 @@ public:
         if (channels.isEmpty()) limits->addWidget(new QLabel(tr("No games available. Refresh the list.")));
 
         auto *block = page(tr("Ignore"));
-        block->addWidget(new QLabel(tr("Mute notifications for these players (case-insensitive):")));
+        block->addWidget(new QLabel(tr("Mute notifications for these players (case-insensitive; * and ? wildcards allowed):")));
         auto *row = new QHBoxLayout;
         name.setPlaceholderText(tr("Player name"));
         row->addWidget(&name);
