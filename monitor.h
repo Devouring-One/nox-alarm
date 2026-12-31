@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QCoreApplication>
 #include <QMap>
 #include <QSettings>
 #include <QStringDecoder>
@@ -10,59 +11,54 @@
 enum Language { English, Russian, Korean };
 inline Language language = English;
 inline const QStringList languageCodes{"en", "ru", "ko"};
-inline QString ui(const char *en, const char *ru, const char *ko) {
-    return QString::fromUtf8(language == Russian ? ru : language == Korean ? ko : en);
-}
 
 enum Event { Online, Offline, Joined, Left, Created, Closed, EventCount, Threshold = EventCount, SoundCount };
 constexpr const char *keys[] = {"notifications", "offline", "joined", "left", "created", "closed", "threshold"};
 inline QString eventLabel(int i) {
-    static const QStringList labels[] = {
-        {"Player online", "Player offline", "Player joined a game", "Player left a game",
-         "Game created", "Game closed", "Player threshold exceeded"},
-        {"Игрок появился онлайн", "Игрок вышел из сети",
-                                 "Игрок вошёл в игру", "Игрок покинул игру",
-                                 "Создана игра", "Игра закрыта", "Превышен порог игроков"},
-        {"플레이어 접속", "플레이어 접속 종료", "플레이어 게임 입장", "플레이어 게임 퇴장",
-         "게임 생성", "게임 종료", "플레이어 수 기준 초과"}
-    };
-    return labels[language][i];
+    switch (i) {
+    case Online: return QCoreApplication::translate("eventLabel", "Player online");
+    case Offline: return QCoreApplication::translate("eventLabel", "Player offline");
+    case Joined: return QCoreApplication::translate("eventLabel", "Player joined a game");
+    case Left: return QCoreApplication::translate("eventLabel", "Player left a game");
+    case Created: return QCoreApplication::translate("eventLabel", "Game created");
+    case Closed: return QCoreApplication::translate("eventLabel", "Game closed");
+    default: return QCoreApplication::translate("eventLabel", "Player threshold exceeded");
+    }
 }
 
 enum Table { Players, Hosts, Games, TableCount };
 constexpr const char *tableKeys[] = {"players", "hosts", "games"};
 inline QString tableName(int t) {
-    static const QStringList names[] = {{"Players", "Hosts", "Games"}, {"Игроки", "Хосты", "Игры"},
-                                        {"플레이어", "호스트", "게임"}};
-    return names[language][t];
+    switch (t) {
+    case Players: return QCoreApplication::translate("tableName", "Players");
+    case Hosts: return QCoreApplication::translate("tableName", "Hosts");
+    default: return QCoreApplication::translate("tableName", "Games");
+    }
 }
-inline const QStringList &headers(int t) {
-    static const QStringList columns[][TableCount] = {{
-    {"Player", "Location", "Channel", "Rank", "Wins", "Losses", "Points", "Clan", "SKU"},
-    {"Host", "Channel", "Rank", "Wins", "Losses", "Points", "Clan", "SKU"},
-    {"Channel", "Host", "Description", "XWIS players", "SKU", "XWIS count",
-     "Name", "Map", "Mode", "Players", "Player limit", "Access",
-     "Min ping (ms)", "Max ping (ms)", "Banned classes", "Port",
-     "Quest stage", "Resolution", "Flags", "Spell mask", "Weapon mask",
-     "Armor mask", "Tag", "Version"}
-    }, {
-    {"Игрок", "Где сейчас", "Канал", "Ранг", "Победы", "Поражения", "Очки", "Клан", "SKU"},
-    {"Хост", "Канал", "Ранг", "Победы", "Поражения", "Очки", "Клан", "SKU"},
-    {"Канал", "Хост", "Описание", "Игроки XWIS", "SKU", "Число XWIS",
-     "Название", "Карта", "Режим", "Игроков в игре", "Лимит", "Доступ",
-     "Мин. пинг, мс", "Макс. пинг, мс", "Запрещённые классы", "Порт",
-     "Этап квеста", "Разрешение", "Флаги", "Заклинания (маска)", "Оружие (маска)",
-     "Броня (маска)", "Метка", "Версия"}
-    }, {
-    {"플레이어", "현재 위치", "채널", "순위", "승리", "패배", "점수", "클랜", "SKU"},
-    {"호스트", "채널", "순위", "승리", "패배", "점수", "클랜", "SKU"},
-    {"채널", "호스트", "설명", "XWIS 플레이어", "SKU", "XWIS 인원",
-     "이름", "맵", "모드", "게임 내 인원", "최대 인원", "입장 조건",
-     "최소 핑(ms)", "최대 핑(ms)", "금지 직업", "포트",
-     "퀘스트 단계", "해상도", "플래그", "주문 마스크", "무기 마스크",
-     "방어구 마스크", "태그", "버전"}
-    }};
-    return columns[language][t];
+inline QStringList headers(int t) {
+    if (t == Players)
+        return {QCoreApplication::translate("headers", "Player"), QCoreApplication::translate("headers", "Location"),
+                QCoreApplication::translate("headers", "Channel"), QCoreApplication::translate("headers", "Rank"),
+                QCoreApplication::translate("headers", "Wins"), QCoreApplication::translate("headers", "Losses"),
+                QCoreApplication::translate("headers", "Points"), QCoreApplication::translate("headers", "Clan"),
+                QCoreApplication::translate("headers", "SKU")};
+    if (t == Hosts)
+        return {QCoreApplication::translate("headers", "Host"), QCoreApplication::translate("headers", "Channel"),
+                QCoreApplication::translate("headers", "Rank"), QCoreApplication::translate("headers", "Wins"),
+                QCoreApplication::translate("headers", "Losses"), QCoreApplication::translate("headers", "Points"),
+                QCoreApplication::translate("headers", "Clan"), QCoreApplication::translate("headers", "SKU")};
+    return {QCoreApplication::translate("headers", "Channel"), QCoreApplication::translate("headers", "Host"),
+            QCoreApplication::translate("headers", "Description"), QCoreApplication::translate("headers", "XWIS players"),
+            QCoreApplication::translate("headers", "SKU"), QCoreApplication::translate("headers", "XWIS count"),
+            QCoreApplication::translate("headers", "Name"), QCoreApplication::translate("headers", "Map"),
+            QCoreApplication::translate("headers", "Mode"), QCoreApplication::translate("headers", "Players"),
+            QCoreApplication::translate("headers", "Player limit"), QCoreApplication::translate("headers", "Access"),
+            QCoreApplication::translate("headers", "Min ping (ms)"), QCoreApplication::translate("headers", "Max ping (ms)"),
+            QCoreApplication::translate("headers", "Banned classes"), QCoreApplication::translate("headers", "Port"),
+            QCoreApplication::translate("headers", "Quest stage"), QCoreApplication::translate("headers", "Resolution"),
+            QCoreApplication::translate("headers", "Flags"), QCoreApplication::translate("headers", "Spell mask"),
+            QCoreApplication::translate("headers", "Weapon mask"), QCoreApplication::translate("headers", "Armor mask"),
+            QCoreApplication::translate("headers", "Tag"), QCoreApplication::translate("headers", "Version")};
 }
 
 struct Preferences {
@@ -138,7 +134,7 @@ struct Game {
         if (fields.size() <= 5) return;
         const auto record = QByteArray::fromHex(fields[5].toLatin1());
         if (record.size() != 69 || fields.size() != 8) {
-            title = ui("Unavailable (G1P3)", "Недоступно (G1P3)", "정보 없음 (G1P3)");
+            title = QCoreApplication::translate("Game", "Unavailable (G1P3)");
             return;
         }
         const auto *r = reinterpret_cast<const uchar *>(record.constData());
@@ -153,28 +149,28 @@ struct Game {
         const auto map = text(11, 9);
         const auto flags = word(63);
         const std::pair<int, QString> modes[] = {
-            {0x10, "KOTR"}, {0x20, "CTF"}, {0x40, ui("Flagball", "Flagball", "플래그볼")},
-            {0x80, ui("Chat", "Чат", "채팅")}, {0x100, ui("Arena", "Арена", "아레나")},
-            {0x400, ui("Elimination", "На выбывание", "섬멸전")},
-            {0x1000, ui("Quest", "Квест", "퀘스트")}, {0x800, ui("Co-op", "Кооператив", "협동")}
+            {0x10, "KOTR"}, {0x20, "CTF"}, {0x40, QCoreApplication::translate("Game", "Flagball")},
+            {0x80, QCoreApplication::translate("Game", "Chat")}, {0x100, QCoreApplication::translate("Game", "Arena")},
+            {0x400, QCoreApplication::translate("Game", "Elimination")},
+            {0x1000, QCoreApplication::translate("Game", "Quest")}, {0x800, QCoreApplication::translate("Game", "Co-op")}
         };
-        QString mode = ui("Custom", "Другой", "사용자 지정");
+        QString mode = QCoreApplication::translate("Game", "Custom");
         for (const auto &[mask, label] : modes) {
             if (flags & mask) {
                 mode = label;
                 break;
             }
         }
-        const QStringList access{ui("Open", "Открыто", "공개"), ui("Closed", "Закрыто", "입장 불가"),
-                                 ui("Password", "Пароль", "비밀번호")};
-        const QStringList classes{ui("Warrior", "Воин", "전사"), ui("Wizard", "Маг", "마법사"),
-                                  ui("Conjurer", "Заклинатель", "소환술사"), "0x08"};
+        const QStringList access{QCoreApplication::translate("Game", "Open"), QCoreApplication::translate("Game", "Closed"),
+                                 QCoreApplication::translate("Game", "Password")};
+        const QStringList classes{QCoreApplication::translate("Game", "Warrior"), QCoreApplication::translate("Game", "Wizard"),
+                                  QCoreApplication::translate("Game", "Conjurer"), "0x08"};
         QStringList banned;
         for (int i = 0; i < classes.size(); ++i)
             if (r[0] & (1 << i)) banned << classes[i];
         const QStringList resolutions{"640×480", "800×600", "1024×768"};
         auto ping = [&](int offset) -> QVariant {
-            return word(offset) == 0xffff ? QVariant(ui("Unlimited", "Без ограничения", "제한 없음")) : QVariant(int(word(offset)));
+            return word(offset) == 0xffff ? QVariant(QCoreApplication::translate("Game", "Unlimited")) : QVariant(int(word(offset)));
         };
         auto mask = [r](int offset) {
             return QString("%1").arg(qFromLittleEndian<quint32>(r + offset), 8, 16, QChar('0')).toUpper();
@@ -185,10 +181,10 @@ struct Game {
         summary.removeAll("");
         title = summary.join(" · ");
         details = {name, map, mode, int(r[3]), int(r[4]), accessLabel, ping(5), ping(7),
-                   banned.isEmpty() ? ui("None", "Нет", "없음") : banned.join(", "),
-                   port ? QVariant(int(port)) : QVariant(ui("18590 (default)", "18590 (стандартный)", "18590 (기본값)")),
+                   banned.isEmpty() ? QCoreApplication::translate("Game", "None") : banned.join(", "),
+                   port ? QVariant(int(port)) : QVariant(QCoreApplication::translate("Game", "18590 (default)")),
                    flags & 0x1000 ? QVariant(int(word(65))) : QVariant(),
-                   resolutions.value(r[2] & 0x7f, ui("Unknown", "Неизвестно", "알 수 없음")),
+                   resolutions.value(r[2] & 0x7f, QCoreApplication::translate("Game", "Unknown")),
                    "0x" + QString::number(flags, 16).toUpper(),
                    QString::fromLatin1(record.mid(35, 20).toHex().toUpper()), mask(55), mask(59),
                    fields[6] + "1P3", "0x" + fields[7]};
@@ -253,8 +249,7 @@ struct Snapshot {
             const auto key = channel.toCaseFolded();
             const int count = counts.value(key);
             if (old.counts.value(key) <= limit.toInt() && count > limit.toInt())
-                messages << channel + ui(": %1 players (over %2)", ": игроков %1 (больше %2)",
-                                          ": 플레이어 %1명 (기준 %2명 초과)").arg(count).arg(limit.toInt());
+                messages << channel + QCoreApplication::translate("Snapshot", ": %1 players (over %2)").arg(count).arg(limit.toInt());
         }
         if (messages.size() > beforeThresholds) addSound(Threshold);
         return messages;

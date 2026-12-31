@@ -72,3 +72,14 @@ curl -q --compressed -fsS --max-time 12 http://xwis.net/nox/online | .build/ui-t
 The UI test briefly opens a window with temporary settings and stubs
 `notify-send`/`paplay` inside the test process. Use `.build/ui-test
 --live-audio` to check one real notification and sound.
+
+## Translations
+
+UI strings use Qt Linguist. Translations live in `translations/*.ts` and
+are compiled into the binary. After changing UI strings run:
+
+```sh
+make i18n        # refresh .ts files from sources (needs qt6-l10n-tools)
+```
+
+then fill in the new entries with Qt Linguist (`linguist translations/noxalarm_ru.ts`).

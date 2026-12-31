@@ -1,0 +1,7 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/i18n">
+        <file alias="ru.qm">noxalarm_ru.qm</file>
+        <file alias="ko.qm">noxalarm_ko.qm</file>
+    </qresource>
+</RCC>

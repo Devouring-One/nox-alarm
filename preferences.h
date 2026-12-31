@@ -56,16 +56,17 @@ inline bool setEnabled(bool enable) {
 }
 
 class SettingsDialog : public QDialog {
+    Q_OBJECT
     std::array<QCheckBox *, EventCount> events;
     std::array<QListWidget *, TableCount> fields;
     std::array<QComboBox *, SoundCount> choices;
     QComboBox languages, pollInterval;
     const bool wasEnabled = Autostart::enabled();
-    QCheckBox autostart{ui("Start Nox Alarm at login", "Автозапуск", "로그인 시 Nox Alarm 시작")};
-    QCheckBox inTray{ui("Start in the tray", "Запускать в трей", "트레이에서 시작")};
-    QCheckBox sound{ui("Play sounds for Plasma notifications", "Звук при уведомлении Plasma", "Plasma 알림 소리 재생")};
-    QCheckBox hideHosts{ui("Hide the Hosts tab", "Скрывать вкладку «Хосты»", "호스트 탭 숨기기")};
-    QCheckBox hideIgnored{ui("Also hide these players in lists", "Также скрывать этих игроков в списках", "목록에서도 이 플레이어 숨기기")};
+    QCheckBox autostart;
+    QCheckBox inTray;
+    QCheckBox sound;
+    QCheckBox hideHosts;
+    QCheckBox hideIgnored;
     QTreeWidget servers;
     QListWidget ignored;
     QLineEdit name;
@@ -88,7 +89,12 @@ public:
     SettingsDialog(QWidget *parent, const Preferences &prefs, const Snapshot &snapshot,
                    std::function<void(QString)> preview)
         : QDialog(parent) {
-        setWindowTitle(ui("Nox Alarm Settings", "Настройки Nox Alarm", "Nox Alarm 설정"));
+        autostart.setText(tr("Start Nox Alarm at login"));
+        inTray.setText(tr("Start in the tray"));
+        sound.setText(tr("Play sounds for Plasma notifications"));
+        hideHosts.setText(tr("Hide the Hosts tab"));
+        hideIgnored.setText(tr("Also hide these players in lists"));
+        setWindowTitle(tr("Nox Alarm Settings"));
         resize(740, 490);
         auto *layout = new QVBoxLayout(this);
         auto *tabs = new QTabWidget(this);
@@ -98,9 +104,9 @@ public:
             tabs->addTab(widget, title);
             return new QVBoxLayout(widget);
         };
-        auto *general = page(ui("Events and display", "События и вид", "이벤트 및 표시"));
+        auto *general = page(tr("Events and display"));
         auto *languageRow = new QHBoxLayout;
-        languageRow->addWidget(new QLabel(ui("Language", "Язык", "언어")));
+        languageRow->addWidget(new QLabel(tr("Language")));
         languages.setObjectName("language");
         languages.addItems({"English", "Русский", "한국어"});
         languages.setCurrentIndex(prefs.locale);
@@ -108,15 +114,15 @@ public:
         languageRow->addStretch();
         general->addLayout(languageRow);
         auto *pollRow = new QHBoxLayout;
-        pollRow->addWidget(new QLabel(ui("Check interval", "Интервал проверки", "확인 간격")));
+        pollRow->addWidget(new QLabel(tr("Check interval")));
         pollInterval.setObjectName("pollInterval");
-        pollInterval.addItem(ui("30 seconds", "30 секунд", "30초"), 30);
-        pollInterval.addItem(ui("60 seconds", "60 секунд", "60초"), 60);
+        pollInterval.addItem(tr("30 seconds"), 30);
+        pollInterval.addItem(tr("60 seconds"), 60);
         pollInterval.setCurrentIndex(prefs.interval == 30 ? 0 : 1);
         pollRow->addWidget(&pollInterval);
         pollRow->addStretch();
         general->addLayout(pollRow);
-        general->addWidget(new QLabel(ui("<b>Plasma notifications</b>", "<b>Уведомления Plasma</b>", "<b>Plasma 알림</b>")));
+        general->addWidget(new QLabel(tr("<b>Plasma notifications</b>")));
         for (int i = 0; i < EventCount; ++i) {
             events[i] = new QCheckBox(eventLabel(i));
             events[i]->setChecked(prefs.events[i]);
@@ -140,18 +146,13 @@ public:
         trayRow->addWidget(&inTray);
         general->addLayout(trayRow);
 
-        auto *limits = page(ui("Player counts", "Численность", "플레이어 수"));
-        auto *help = new QLabel(ui("Select servers to be notified when the count rises from X or fewer to more than X. "
-                                "Hosts are excluded, ignored players are counted. Other events are not filtered.",
-                                "Отметьте серверы для уведомлений при переходе от X или меньше "
-                                "к более чем X игрокам. Хост не считается, игнорируемые учитываются. "
-                                "Выбор не ограничивает другие события.",
-                                "인원이 X명 이하에서 X명 초과로 늘어날 때 알림을 받을 서버를 선택하세요. "
-                                "호스트는 제외하고 무시한 플레이어는 포함합니다. 다른 이벤트에는 영향을 주지 않습니다."));
+        auto *limits = page(tr("Player counts"));
+        auto *help = new QLabel(tr("Select servers to be notified when the count rises from X or fewer to more than X. "
+                                "Hosts are excluded, ignored players are counted. Other events are not filtered."));
         help->setWordWrap(true);
         limits->addWidget(help);
         servers.setRootIsDecorated(false);
-        servers.setHeaderLabels({ui("Server", "Сервер", "서버"), ui("Now", "Сейчас", "현재"), ui("Over X", "Больше X", "X명 초과")});
+        servers.setHeaderLabels({tr("Server"), tr("Now"), tr("Over X")});
         servers.header()->setSectionResizeMode(0, QHeaderView::Stretch);
         servers.header()->setStretchLastSection(false);
         limits->addWidget(&servers);
@@ -162,7 +163,7 @@ public:
             channels.insert(channel.toCaseFolded(), channel);
         for (const auto &[key, channel] : channels.asKeyValueRange()) {
             const auto count = snapshot.games.contains(key)
-                ? QString::number(snapshot.counts.value(key)) : ui("Offline", "Не в сети", "오프라인");
+                ? QString::number(snapshot.counts.value(key)) : tr("Offline");
             auto *item = new QTreeWidgetItem(&servers, {channel, count});
             item->setCheckState(0, prefs.thresholds.contains(channel) ? Qt::Checked : Qt::Unchecked);
             auto *spin = new QSpinBox;
@@ -170,17 +171,15 @@ public:
             spin->setValue(prefs.thresholds.value(channel, 0).toInt());
             servers.setItemWidget(item, 2, spin);
         }
-        if (channels.isEmpty()) limits->addWidget(new QLabel(ui("No games available. Refresh the list.",
-            "Пока нет доступных игр. Обновите список.", "게임이 없습니다. 목록을 새로 고치세요.")));
+        if (channels.isEmpty()) limits->addWidget(new QLabel(tr("No games available. Refresh the list.")));
 
-        auto *block = page(ui("Ignore", "Игнор", "무시 목록"));
-        block->addWidget(new QLabel(ui("Mute notifications for these players (case-insensitive):",
-            "Не уведомлять об этих игроках (регистр не важен):", "다음 플레이어의 알림 끄기 (대소문자 구분 없음):")));
+        auto *block = page(tr("Ignore"));
+        block->addWidget(new QLabel(tr("Mute notifications for these players (case-insensitive):")));
         auto *row = new QHBoxLayout;
-        name.setPlaceholderText(ui("Player name", "Имя игрока", "플레이어 이름"));
+        name.setPlaceholderText(tr("Player name"));
         row->addWidget(&name);
-        auto *add = new QPushButton(ui("Add", "Добавить", "추가"));
-        auto *remove = new QPushButton(ui("Remove", "Удалить", "삭제"));
+        auto *add = new QPushButton(tr("Add"));
+        auto *remove = new QPushButton(tr("Remove"));
         row->addWidget(add);
         row->addWidget(remove);
         block->addLayout(row);
@@ -196,9 +195,8 @@ public:
             delete ignored.takeItem(ignored.currentRow());
         });
 
-        auto *display = page(ui("Columns", "Столбцы", "열"));
-        display->addWidget(new QLabel(ui("Keep at least one column visible in each table.",
-            "Оставьте хотя бы один столбец в каждой таблице.", "각 표에서 열을 하나 이상 선택하세요.")));
+        auto *display = page(tr("Columns"));
+        display->addWidget(new QLabel(tr("Keep at least one column visible in each table.")));
         auto *grid = new QGridLayout;
         display->addLayout(grid);
         for (int t = 0; t < TableCount; ++t) {
@@ -217,14 +215,9 @@ public:
             });
         }
 
-        auto *sounds = page(ui("Sounds", "Звуки", "소리"));
-        auto *hint = new QLabel(ui("The main sound switch is on the first tab. Preview works even when notifications are off. "
-                                "For both, unmute Notification Sounds in Plasma audio settings.",
-                                "Общий переключатель звука — на вкладке «События и вид». "
-                                "Прослушивание работает и при выключенных уведомлениях. "
-                                "Для обоих режимов включите «Звуки уведомлений» в настройках звука Plasma.",
-                                "첫 번째 탭에서 알림 소리를 켤 수 있습니다. 알림이 꺼져 있어도 미리 듣기가 가능합니다. "
-                                "두 경우 모두 Plasma 오디오 설정에서 알림 소리의 음소거를 해제하세요."));
+        auto *sounds = page(tr("Sounds"));
+        auto *hint = new QLabel(tr("The main sound switch is on the first tab. Preview works even when notifications are off. "
+                                "For both, unmute Notification Sounds in Plasma audio settings."));
         hint->setWordWrap(true);
         sounds->addWidget(hint);
         auto *rows = new QGridLayout;
@@ -236,21 +229,21 @@ public:
             choice->setObjectName(keys[i]);
             choice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
             choice->setMinimumContentsLength(12);
-            choice->addItem(ui("System default", "Системный", "시스템 기본값"), "system");
-            choice->addItem(ui("Silent", "Без звука", "무음"), QString(""));
+            choice->addItem(tr("System default"), "system");
+            choice->addItem(tr("Silent"), QString(""));
             const auto &value = prefs.sounds[i];
             if (value.isEmpty()) choice->setCurrentIndex(1);
             else if (value != "system") selectFile(choice, value);
             rows->addWidget(choice, i, 1);
-            auto *browse = new QPushButton(ui("File…", "Файл…", "파일…"));
-            auto *play = new QPushButton(ui("Preview", "Прослушать", "미리 듣기"));
+            auto *browse = new QPushButton(tr("File…"));
+            auto *play = new QPushButton(tr("Preview"));
             play->setObjectName(QString("preview-") + keys[i]);
             rows->addWidget(browse, i, 2);
             rows->addWidget(play, i, 3);
             connect(browse, &QPushButton::clicked, this, [this, choice] {
-                const auto path = QFileDialog::getOpenFileName(this, ui("Choose a sound", "Выберите звук", "소리 선택"), {},
-                    ui("Audio", "Аудио", "오디오") + " (*.wav *.ogg *.oga *.flac *.mp3);;" +
-                    ui("All files", "Все файлы", "모든 파일") + " (*)");
+                const auto path = QFileDialog::getOpenFileName(this, tr("Choose a sound"), {},
+                    tr("Audio") + " (*.wav *.ogg *.oga *.flac *.mp3);;" +
+                    tr("All files") + " (*)");
                 if (!path.isEmpty()) selectFile(choice, path);
             });
             play->setEnabled(!value.isEmpty());
@@ -263,16 +256,14 @@ public:
         }
         sounds->addStretch();
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
-        buttons->button(QDialogButtonBox::Save)->setText(ui("Save", "Сохранить", "저장"));
-        buttons->button(QDialogButtonBox::Cancel)->setText(ui("Cancel", "Отмена", "취소"));
+        buttons->button(QDialogButtonBox::Save)->setText(tr("Save"));
+        buttons->button(QDialogButtonBox::Cancel)->setText(tr("Cancel"));
         layout->addWidget(buttons);
         for (auto *button : findChildren<QPushButton *>()) button->setAutoDefault(false);
         connect(buttons, &QDialogButtonBox::accepted, this, [this] {
             if (autostart.isChecked() != wasEnabled && !Autostart::setEnabled(autostart.isChecked())) {
                 QMessageBox::warning(this, "Nox Alarm",
-                    ui("Could not change autostart. Check permissions or an existing entry:",
-                       "Не удалось изменить автозапуск. Проверьте права или существующую запись:",
-                       "자동 시작 설정을 변경할 수 없습니다. 권한이나 기존 항목을 확인하세요:") +
+                    tr("Could not change autostart. Check permissions or an existing entry:") +
                     "\n" + Autostart::path());
                 return;
             }

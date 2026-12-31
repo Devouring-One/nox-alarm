@@ -21,6 +21,7 @@
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <algorithm>
 
 extern "C" char *parse_xwis(const char *, size_t);
@@ -50,15 +51,34 @@ static int compareVersions(const QString &a, const QString &b) {
     return 0;
 }
 
+static QString appTitle() {
+    return QString::fromLatin1(NOX_VERSION) == "unknown"
+               ? QStringLiteral("Nox Alarm")
+               : QStringLiteral("Nox Alarm ") + NOX_VERSION;
+}
+
+static QTranslator translator;
+
+static void setLanguage(Language lang) {
+    language = lang;
+    QCoreApplication::removeTranslator(&translator);
+    if (lang == English) return;
+    if (translator.load(lang == Russian ? ":/i18n/ru" : ":/i18n/ko"))
+        QCoreApplication::installTranslator(&translator);
+    else
+        qWarning() << "Missing translation:" << languageCodes[lang];
+}
+
 static QString location(const QString &channel) {
-    if (channel.isEmpty()) return ui("Not in a game", "Вне игры", "게임 밖");
-    if (channel.startsWith("#Lob_")) return ui("Lobby", "Лобби", "로비");
+    if (channel.isEmpty()) return QCoreApplication::translate("location", "Not in a game");
+    if (channel.startsWith("#Lob_")) return QCoreApplication::translate("location", "Lobby");
     if (channel.startsWith('#') && channel.endsWith("'s_game"))
-        return ui("In %1's game", "В игре у %1", "%1의 게임에 참여 중").arg(channel.mid(1, channel.size() - 8));
+        return QCoreApplication::translate("location", "In %1's game").arg(channel.mid(1, channel.size() - 8));
     return channel;
 }
 
 class Window : public QWidget {
+    Q_OBJECT
     QMenu menu;
     QSystemTrayIcon tray;
     QProcess curl;
@@ -88,31 +108,28 @@ class Window : public QWidget {
         switch (state) {
         case State::Idle: status.clear(); return;
         case State::Loading:
-            status.setText(ui("Fetching XWIS data…", "Получение данных XWIS…", "XWIS 데이터 가져오는 중…"));
+            status.setText(tr("Fetching XWIS data…"));
             return;
         case State::Updated:
-            status.setText(ui("XWIS · Updated at %1 · Every %2 s", "XWIS · Обновлено в %1 · Интервал %2 с",
-                              "XWIS · %1 업데이트 · %2초 간격").arg(lastUpdate).arg(prefs.interval));
+            status.setText(tr("XWIS · Updated at %1 · Every %2 s").arg(lastUpdate).arg(prefs.interval));
             return;
-        case State::BadFormat: reason = ui("Unknown XWIS format", "Неизвестный формат XWIS", "알 수 없는 XWIS 형식"); break;
-        case State::NetworkError: reason = ui("XWIS unavailable", "XWIS недоступен", "XWIS에 연결할 수 없습니다"); break;
-        case State::MissingCurl: reason = ui("Could not start curl", "Не удалось запустить curl", "curl 실행 실패"); break;
+        case State::BadFormat: reason = tr("Unknown XWIS format"); break;
+        case State::NetworkError: reason = tr("XWIS unavailable"); break;
+        case State::MissingCurl: reason = tr("Could not start curl"); break;
         }
-        if (!lastUpdate.isEmpty()) reason += ui(" · Data from ", " · Данные на ", " · 마지막 업데이트 ") + lastUpdate;
-        status.setText(reason + ui(" · Retrying in %1 s", " · Повтор через %1 с", " · %1초 후 다시 시도").arg(prefs.interval));
+        if (!lastUpdate.isEmpty()) reason += tr(" · Data from ") + lastUpdate;
+        status.setText(reason + tr(" · Retrying in %1 s").arg(prefs.interval));
     }
 
     void translateUi() {
-        language = prefs.locale;
-        heading.setText(ui("<h2>Nox Online</h2>", "<h2>Nox в сети</h2>", "<h2>Nox 온라인</h2>"));
-        options.setText(ui("Settings", "Настройки", "설정"));
-        refresh.setText(ui("Refresh", "Обновить", "새로 고침"));
-        updates.setText(ui("Check for updates", "Проверить обновления", "업데이트 확인"));
-        minimize.setText(ui("Minimize to tray", "Свернуть в трей", "트레이로 최소화"));
-        minimize.setToolTip(ui("Minimize to the taskbar if the tray is unavailable",
-            "Если трей недоступен, свернуть на панель задач", "트레이를 사용할 수 없으면 작업 표시줄로 최소화합니다"));
-        quit.setText(ui("Quit", "Выйти", "종료"));
-        openAction->setText(ui("Open Nox Alarm", "Открыть Nox Alarm", "Nox Alarm 열기"));
+        heading.setText(tr("<h2>Nox Online</h2>"));
+        options.setText(tr("Settings"));
+        refresh.setText(tr("Refresh"));
+        updates.setText(tr("Check for updates"));
+        minimize.setText(tr("Minimize to tray"));
+        minimize.setToolTip(tr("Minimize to the taskbar if the tray is unavailable"));
+        quit.setText(tr("Quit"));
+        openAction->setText(tr("Open Nox Alarm"));
         refreshAction->setText(refresh.text());
         quitAction->setText(quit.text());
         players.setHeaderLabels(headers(Players));
@@ -175,10 +192,7 @@ class Window : public QWidget {
 
     void checkUpdates() {
         if (QString::fromLatin1(NOX_VERSION) == "unknown") {
-            QMessageBox::information(this, "Nox Alarm", ui(
-                "This build carries no version information.",
-                "В этой сборке нет информации о версии.",
-                "이 빌드에는 버전 정보가 없습니다."));
+            QMessageBox::information(this, "Nox Alarm", tr("This build carries no version information."));
             return;
         }
         if (updater.state() != QProcess::NotRunning) return;
@@ -192,10 +206,7 @@ class Window : public QWidget {
         updateDir = QTemporaryDir();
         if (!updateDir.isValid()) {
             updates.setEnabled(true);
-            QMessageBox::warning(this, "Nox Alarm", ui(
-                "Could not create a temporary folder.",
-                "Не удалось создать временную папку.",
-                "임시 폴더를 만들 수 없습니다."));
+            QMessageBox::warning(this, "Nox Alarm", tr("Could not create a temporary folder."));
             return;
         }
         updateStage = UpdateStage::Archive;
@@ -238,17 +249,11 @@ class Window : public QWidget {
         const auto output = updater.readAllStandardOutput();
         const auto failCheck = [this] {
             updates.setEnabled(true);
-            QMessageBox::warning(this, "Nox Alarm", ui(
-                "Could not check for updates.",
-                "Не удалось проверить обновления.",
-                "업데이트를 확인할 수 없습니다."));
+            QMessageBox::warning(this, "Nox Alarm", tr("Could not check for updates."));
         };
         const auto failDownload = [this] {
             updates.setEnabled(true);
-            QMessageBox::warning(this, "Nox Alarm", ui(
-                "Could not download the update.",
-                "Не удалось загрузить обновление.",
-                "업데이트를 다운로드할 수 없습니다."));
+            QMessageBox::warning(this, "Nox Alarm", tr("Could not download the update."));
         };
         switch (updateStage) {
         case UpdateStage::Check: {
@@ -258,17 +263,11 @@ class Window : public QWidget {
             if (tag.isEmpty()) return failCheck();
             if (compareVersions(tag, NOX_VERSION) <= 0) {
                 updates.setEnabled(true);
-                QMessageBox::information(this, "Nox Alarm", ui(
-                    "Version %1 is the latest.",
-                    "У вас последняя версия %1.",
-                    "최신 버전 %1입니다.").arg(tag));
+                QMessageBox::information(this, "Nox Alarm", tr("Version %1 is the latest.").arg(tag));
                 return;
             }
             pendingTag = tag;
-            if (QMessageBox::question(this, "Nox Alarm", ui(
-                    "Version %1 is available (you have %2). Install it now?",
-                    "Доступна версия %1 (у вас %2). Установить сейчас?",
-                    "버전 %1을 사용할 수 있습니다(현재 %2). 설치할까요?")
+            if (QMessageBox::question(this, "Nox Alarm", tr("Version %1 is available (you have %2). Install it now?")
                     .arg(pendingTag, QString::fromLatin1(NOX_VERSION)))
                 != QMessageBox::Yes) {
                 updates.setEnabled(true);
@@ -288,10 +287,7 @@ class Window : public QWidget {
             if (!ok) return failDownload();
             if (!verifyUpdate()) {
                 updates.setEnabled(true);
-                QMessageBox::warning(this, "Nox Alarm", ui(
-                    "The update archive failed verification.",
-                    "Архив обновления не прошёл проверку.",
-                    "업데이트 압축 파일 검증에 실패했습니다."));
+                QMessageBox::warning(this, "Nox Alarm", tr("The update archive failed verification."));
                 return;
             }
             updateStage = UpdateStage::Extract;
@@ -304,10 +300,7 @@ class Window : public QWidget {
                 return;
             }
             updates.setEnabled(true);
-            QMessageBox::warning(this, "Nox Alarm", ui(
-                "Could not install the update. Check that the binary is writable.",
-                "Не удалось установить обновление. Проверьте, что бинарный файл доступен для записи.",
-                "업데이트를 설치할 수 없습니다. 실행 파일의 쓰기 권한을 확인하세요."));
+            QMessageBox::warning(this, "Nox Alarm", tr("Could not install the update. Check that the binary is writable."));
             return;
         case UpdateStage::None:
             return;
@@ -321,14 +314,14 @@ class Window : public QWidget {
         auto path = pendingSounds.takeFirst();
         if (path == "system") path = QFile::exists(ocean) ? ocean : fallback;
         if (!QFileInfo(path).isFile() || !QFileInfo(path).isReadable()) {
-            status.setText(ui("Sound unavailable: ", "Звук недоступен: ", "소리 파일을 사용할 수 없습니다: ") + QFileInfo(path).fileName());
+            status.setText(tr("Sound unavailable: ") + QFileInfo(path).fileName());
             QTimer::singleShot(0, this, &Window::playNext);
             return;
         }
         playing = new QProcess(this);
         connect(playing, &QProcess::errorOccurred, this, [this](auto error) {
             if (error == QProcess::FailedToStart) {
-                status.setText(ui("Could not start paplay", "Не удалось запустить paplay", "paplay 실행 실패"));
+                status.setText(tr("Could not start paplay"));
                 pendingSounds.clear();
                 playing->deleteLater();
                 playing = nullptr;
@@ -336,7 +329,7 @@ class Window : public QWidget {
         });
         connect(playing, &QProcess::finished, this, [this, path](int code, auto exit) {
             if (code || exit != QProcess::NormalExit)
-                status.setText(ui("Could not play: ", "Не удалось воспроизвести: ", "재생 실패: ") + QFileInfo(path).fileName());
+                status.setText(tr("Could not play: ") + QFileInfo(path).fileName());
             playing->deleteLater();
             playing = nullptr;
             playNext();
@@ -363,13 +356,13 @@ class Window : public QWidget {
         auto *process = new QProcess(this);
         connect(process, &QProcess::errorOccurred, this, [this, process](auto error) {
             if (error == QProcess::FailedToStart) {
-                status.setText(ui("Could not start notify-send", "Не удалось запустить notify-send", "notify-send 실행 실패"));
+                status.setText(tr("Could not start notify-send"));
                 process->deleteLater();
             }
         });
         connect(process, &QProcess::finished, this, [this, process, sounds](int code, auto exit) {
             if (code || exit != QProcess::NormalExit)
-                status.setText(ui("Could not send Plasma notification", "Не удалось отправить уведомление Plasma", "Plasma 알림 전송 실패"));
+                status.setText(tr("Could not send Plasma notification"));
             else if (prefs.sound) enqueue(sounds);
             process->deleteLater();
         });
@@ -425,8 +418,7 @@ class Window : public QWidget {
             settings.setValue(key, order);
             settings.sync();
             if (settings.status() != QSettings::NoError)
-                status.setText(ui("Could not save column order", "Не удалось сохранить порядок столбцов",
-                                  "열 순서 저장 실패"));
+                status.setText(tr("Could not save column order"));
         });
     }
 
@@ -484,13 +476,13 @@ class Window : public QWidget {
         tabs.setTabText(tabs.indexOf(&players), playerLabel);
         tabs.setTabText(tabs.indexOf(&hosts), tableName(Hosts) + " · " + QString::number(hosts.topLevelItemCount()));
         tabs.setTabText(tabs.indexOf(&games), gameLabel);
-        tray.setToolTip("Nox Alarm\n" + playerLabel + "\n" + gameLabel);
+        tray.setToolTip(appTitle() + "\n" + playerLabel + "\n" + gameLabel);
     }
 
     void applySettings() {
-        if (language != prefs.locale) translateUi();
+        if (language != prefs.locale) { setLanguage(prefs.locale); translateUi(); }
         if (timer.isActive() && timer.interval() != prefs.interval * 1000) timer.start(prefs.interval * 1000);
-        if (!prefs.save()) status.setText(ui("Could not save settings", "Не удалось сохранить настройки", "설정 저장 실패"));
+        if (!prefs.save()) status.setText(tr("Could not save settings"));
         applyColumns();
         render();
     }
@@ -507,7 +499,7 @@ class Window : public QWidget {
 
 public:
     Window() {
-        setWindowTitle("Nox Alarm");
+        setWindowTitle(appTitle());
         resize(720, 460);
         setWindowIcon(QIcon::fromTheme("applications-games", style()->standardIcon(QStyle::SP_ComputerIcon)));
         auto *layout = new QVBoxLayout(this);
@@ -532,6 +524,7 @@ public:
         refreshAction = menu.addAction(QString(), this, &Window::fetch);
         menu.addSeparator();
         quitAction = menu.addAction(QString(), qApp, &QApplication::quit);
+        setLanguage(prefs.locale);
         translateUi();
         for (auto *table : {&players, &hosts, &games}) {
             table->setRootIsDecorated(false);
@@ -565,8 +558,8 @@ public:
                 const auto name = item->text(0);
                 const bool blocked = prefs.ignores(name);
                 QMenu actions(table);
-                actions.addAction(blocked ? ui("Stop ignoring", "Убрать из игнора", "무시 해제")
-                                          : ui("Ignore player", "Добавить в игнор", "플레이어 무시"));
+                actions.addAction(blocked ? tr("Stop ignoring")
+                                          : tr("Ignore player"));
                 if (!actions.exec(table->viewport()->mapToGlobal(pos))) return;
                 if (blocked)
                     prefs.ignored.removeIf([&](const QString &s) { return !s.compare(name, Qt::CaseInsensitive); });
@@ -576,7 +569,7 @@ public:
             });
         }
         tray.setIcon(windowIcon());
-        tray.setToolTip("Nox Alarm");
+        tray.setToolTip(appTitle());
         tray.setContextMenu(&menu);
         connect(&tray, &QSystemTrayIcon::activated, this, [this](auto reason) {
             if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
@@ -674,3 +667,7 @@ int main(int argc, char **argv) {
     return app.exec();
 #endif
 }
+
+// Generated meta-object code for Q_OBJECT classes (make builds it into .build/).
+#include ".build/moc_main.cpp"
+#include ".build/moc_preferences.cpp"

@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            g++ make pkg-config qt6-base-dev qt6-qpa-plugins \
+            g++ make pkg-config qt6-base-dev qt6-qpa-plugins qt6-l10n-tools \
             desktop-file-utils sound-theme-freedesktop
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           rustc --version
