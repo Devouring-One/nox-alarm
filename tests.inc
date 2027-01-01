@@ -205,6 +205,18 @@ int runTests(Window &w, const QString &configPath) {
     assert(QFile::link("/usr/bin/true", dir.filePath("paplay")));
     const auto path = qgetenv("PATH");
     qputenv("PATH", dir.path().toUtf8());
+    QFile curlStub(dir.filePath("curl"));
+    assert(curlStub.open(QIODevice::WriteOnly));
+    curlStub.write("#!/bin/sh\n"
+                   "case \" $* \" in\n"
+                   "  *' --compressed '*) echo 'p16(new Array(0),new Array(0),1)' ;;\n"
+                   "  *) printf '\\037\\213' ;;\n"
+                   "esac\n");
+    curlStub.close();
+    assert(curlStub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+    w.fetch();
+    assert(w.curl.waitForFinished() && w.state == Window::State::Updated);
+    w.initialized = false;
     assert(w.prefs.events[Online] && !w.prefs.sound);
     const QByteArray first = "p16(new Array(0),new Array(0,'A',0,0,0,0,'#Lob_37_0',37,0),1)";
     const QByteArray next = "p16(new Array('#B\\'s_game','G1P3\xff',37,0),new Array("

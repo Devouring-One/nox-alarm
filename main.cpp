@@ -201,7 +201,8 @@ class Window : public QWidget {
         refresh.setEnabled(false);
         state = State::Loading;
         updateStatus();
-        curl.start(curlProgram(), {"-q", "-fsS", "--max-time", "12",
+        // XWIS can send gzip even without an Accept-Encoding header.
+        curl.start(curlProgram(), {"-q", "--compressed", "-fsS", "--max-time", "12",
                             "--max-filesize", "2000000", "http://xwis.net/nox/online"});
     }
 
