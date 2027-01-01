@@ -107,8 +107,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="94" />
-        <source>Play sounds for Plasma notifications</source>
-        <translation>Plasma 알림 소리 재생</translation>
+        <source>Play notification sounds</source>
+        <translation>알림 소리 재생</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="95" />
@@ -152,8 +152,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="125" />
-        <source>&lt;b&gt;Plasma notifications&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Plasma 알림&lt;/b&gt;</translation>
+        <source>&lt;b&gt;Notifications&lt;/b&gt;</source>
+        <translation>&lt;b&gt;알림&lt;/b&gt;</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="149" />
@@ -236,8 +236,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="219" />
-        <source>The main sound switch is on the first tab. Preview works even when notifications are off. For both, unmute Notification Sounds in Plasma audio settings.</source>
-        <translation>첫 번째 탭에서 알림 소리를 켤 수 있습니다. 알림이 꺼져 있어도 미리 듣기가 가능합니다. 두 경우 모두 Plasma 오디오 설정에서 알림 소리의 음소거를 해제하세요.</translation>
+        <source>The main sound switch is on the first tab. Preview works even when notifications are off.</source>
+        <translation>첫 번째 탭에서 알림 소리를 켤 수 있습니다. 알림이 꺼져 있어도 미리 듣기가 가능합니다.</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="232" />
@@ -437,8 +437,8 @@
     </message>
     <message>
         <location filename="../main.cpp" line="365" />
-        <source>Could not send Plasma notification</source>
-        <translation>Plasma 알림 전송 실패</translation>
+        <source>Could not send notification</source>
+        <translation>알림 전송 실패</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="421" />

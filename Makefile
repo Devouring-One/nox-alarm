@@ -4,10 +4,10 @@ QT_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags Qt6Widgets)
 QT_LIBS ?= $(shell $(PKG_CONFIG) --libs Qt6Widgets)
 CXXFLAGS ?= -O2 -Wall -Wextra
 VERSION := $(shell git describe --tags --abbrev=0 2>/dev/null || echo unknown)
-FLAGS = $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC $(QT_CFLAGS) -DNOX_VERSION='"$(VERSION)"'
+FLAGS = $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -I.build $(QT_CFLAGS) -DNOX_VERSION='"$(VERSION)"'
 LIBS = $(QT_LIBS) -ldl -lpthread $(LDLIBS)
 SOURCES := main.cpp monitor.h preferences.h .build/libxwis.a .build/qrc_i18n.cpp \
-           .build/moc_main.cpp .build/moc_preferences.cpp
+           .build/main.moc .build/generated_preferences.inc
 PACKAGE := nox-alarm-linux-x86_64
 TRANSLATIONS := translations/noxalarm_ru.ts translations/noxalarm_ko.ts
 # Prefer system tools; fall back to the Debian/Ubuntu Qt6 locations when
@@ -31,10 +31,10 @@ nox-alarm: $(SOURCES)
 	$(LRELEASE) $(TRANSLATIONS)
 	$(RCC) translations/i18n.qrc -o $@
 
-.build/moc_main.cpp: main.cpp | .build
+.build/main.moc: main.cpp | .build
 	$(MOC) main.cpp -o $@
 
-.build/moc_preferences.cpp: preferences.h | .build
+.build/generated_preferences.inc: preferences.h | .build
 	$(MOC) preferences.h -o $@
 
 .build/parser-test: xwis.rs | .build

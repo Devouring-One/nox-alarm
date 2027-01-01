@@ -22,6 +22,13 @@
 #include <QMessageBox>
 #include <QTemporaryDir>
 #include <QTranslator>
+#ifdef Q_OS_WIN
+#include <QAudioOutput>
+#include <QMediaPlayer>
+#else
+#include <QTemporaryFile>
+#include <cstdio>
+#endif
 #include <algorithm>
 
 extern "C" char *parse_xwis(const char *, size_t);
@@ -57,9 +64,8 @@ static QString appTitle() {
                : QStringLiteral("Nox Alarm ") + NOX_VERSION;
 }
 
-static QTranslator translator;
-
 static void setLanguage(Language lang) {
+    static QTranslator translator;
     language = lang;
     QCoreApplication::removeTranslator(&translator);
     if (lang == English) return;
@@ -67,6 +73,22 @@ static void setLanguage(Language lang) {
         QCoreApplication::installTranslator(&translator);
     else
         qWarning() << "Missing translation:" << languageCodes[lang];
+}
+
+static QString packageName() {
+#ifdef Q_OS_WIN
+    return "nox-alarm-windows-x86_64.zip";
+#else
+    return appImagePath().isEmpty() ? "nox-alarm-linux-x86_64.tar.gz" : "nox-alarm-linux-x86_64.AppImage";
+#endif
+}
+
+static QString curlProgram() {
+#ifdef Q_OS_WIN
+    return qEnvironmentVariable("SystemRoot") + "/System32/curl.exe";
+#else
+    return "curl";
+#endif
 }
 
 static QString location(const QString &channel) {
@@ -83,7 +105,12 @@ class Window : public QWidget {
     QSystemTrayIcon tray;
     QProcess curl;
     QStringList pendingSounds;
+#ifdef Q_OS_WIN
+    QAudioOutput audio;
+    QMediaPlayer player;
+#else
     QProcess *playing = nullptr;
+#endif
     QTimer timer;
     QTabWidget tabs;
     QTreeWidget players, hosts, games;
@@ -175,7 +202,7 @@ class Window : public QWidget {
         refresh.setEnabled(false);
         state = State::Loading;
         updateStatus();
-        curl.start("curl", {"-q", "--compressed", "-fsS", "--max-time", "12",
+        curl.start(curlProgram(), {"-q", "-fsS", "--max-time", "12",
                             "--max-filesize", "2000000", "http://xwis.net/nox/online"});
     }
 
@@ -187,7 +214,7 @@ class Window : public QWidget {
 
     static QString releaseUrl(const QString &tag) {
         return "https://github.com/Devouring-One/nox-alarm/releases/download/" + tag
-             + "/nox-alarm-linux-x86_64.tar.gz";
+             + "/" + packageName();
     }
 
     void checkUpdates() {
@@ -198,7 +225,7 @@ class Window : public QWidget {
         if (updater.state() != QProcess::NotRunning) return;
         updates.setEnabled(false);
         updateStage = UpdateStage::Check;
-        updater.start("curl", {"-q", "--compressed", "-fLSs", "--max-time", "12",
+        updater.start(curlProgram(), {"-q", "-fLSs", "--max-time", "12",
                                "https://api.github.com/repos/Devouring-One/nox-alarm/releases/latest"});
     }
 
@@ -210,38 +237,56 @@ class Window : public QWidget {
             return;
         }
         updateStage = UpdateStage::Archive;
-        updater.start("curl", {"-q", "-fLSs", "--max-time", "300", "-o",
-                               updateDir.filePath("archive.tar.gz"), releaseUrl(pendingTag)});
+        updater.start(curlProgram(), {"-q", "-fLSs", "--max-time", "300", "-o",
+                               updateDir.filePath(packageName()), releaseUrl(pendingTag)});
     }
 
     bool verifyUpdate() {
         QFile expected(updateDir.filePath("archive.sha256"));
         if (!expected.open(QIODevice::ReadOnly)) return false;
         const auto want = QString::fromUtf8(expected.readAll()).split(' ').first().trimmed();
-        QFile archive(updateDir.filePath("archive.tar.gz"));
+        QFile archive(updateDir.filePath(packageName()));
         if (!archive.open(QIODevice::ReadOnly)) return false;
-        const auto got = QString::fromLatin1(
-            QCryptographicHash::hash(archive.readAll(), QCryptographicHash::Sha256).toHex());
-        return !want.isEmpty() && want == got;
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        return hash.addData(&archive) && want == QString::fromLatin1(hash.result().toHex());
     }
 
     bool replaceBinary() {
-        const auto fresh = updateDir.filePath("nox-alarm-linux-x86_64/nox-alarm");
-        const auto target = QCoreApplication::applicationFilePath();
-        const auto backup = target + ".old";
-        QFile::remove(backup);
-        if (!QFile::rename(target, backup)) return false;
-        const bool done = QFile::copy(fresh, target)
-            && QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner
-                | QFileDevice::ExeOwner | QFileDevice::ReadGroup | QFileDevice::ExeGroup
-                | QFileDevice::ReadOther | QFileDevice::ExeOther);
-        if (!done) {
-            QFile::remove(target);
-            QFile::rename(backup, target);
-            return false;
+#ifdef Q_OS_WIN
+        QFile script(":/update-windows.ps1");
+        if (!script.open(QIODevice::ReadOnly)) return false;
+        QProcess helper;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("NOX_PID", QString::number(QCoreApplication::applicationPid()));
+        env.insert("NOX_TARGET", QCoreApplication::applicationDirPath());
+        env.insert("NOX_STAGE", updateDir.path());
+        helper.setProcessEnvironment(env);
+        helper.setWorkingDirectory(updateDir.path());
+        helper.setProgram(qEnvironmentVariable("SystemRoot") + "/System32/WindowsPowerShell/v1.0/powershell.exe");
+        helper.setArguments({"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+                             "-Command", QString::fromUtf8(script.readAll())});
+        if (!helper.startDetached()) return false;
+        updateDir.setAutoRemove(false);
+        return true;
+#else
+        const auto image = appImagePath();
+        const auto target = image.isEmpty() ? QCoreApplication::applicationFilePath() : image;
+        const auto fresh = updateDir.filePath(image.isEmpty() ? "nox-alarm-linux-x86_64/nox-alarm" : packageName());
+        // Stage on the target filesystem so rename is atomic even when /tmp is a different mount.
+        QTemporaryDir stage(target + ".update-XXXXXX");
+        if (!stage.isValid()) return false;
+        const auto next = stage.filePath("new");
+        const auto old = stage.filePath("old");
+        if (!QFile::copy(fresh, next) || !QFile::setPermissions(next, QFile::permissions(target))
+            || !QFile::copy(target, old)) return false;
+        if (std::rename(QFile::encodeName(next), QFile::encodeName(target))) return false;
+        if (QProcess::startDetached(target)) return true;
+        if (std::rename(QFile::encodeName(old), QFile::encodeName(target))) {
+            stage.setAutoRemove(false);
+            qWarning() << "Backup retained at" << old;
         }
-        QFile::remove(backup);
-        return QProcess::startDetached(target);
+        return false;
+#endif
     }
 
     void updateFinished(int code, QProcess::ExitStatus exitStatus) {
@@ -279,7 +324,7 @@ class Window : public QWidget {
         case UpdateStage::Archive:
             if (!ok) return failDownload();
             updateStage = UpdateStage::Checksum;
-            updater.start("curl", {"-q", "-fLSs", "--max-time", "30", "-o",
+            updater.start(curlProgram(), {"-q", "-fLSs", "--max-time", "30", "-o",
                                    updateDir.filePath("archive.sha256"),
                                    releaseUrl(pendingTag) + ".sha256"});
             return;
@@ -290,9 +335,12 @@ class Window : public QWidget {
                 QMessageBox::warning(this, "Nox Alarm", tr("The update archive failed verification."));
                 return;
             }
-            updateStage = UpdateStage::Extract;
-            updater.start("tar", {"-xzf", updateDir.filePath("archive.tar.gz"), "-C", updateDir.path()});
-            return;
+            if (packageName().endsWith(".tar.gz")) {
+                updateStage = UpdateStage::Extract;
+                updater.start("tar", {"-xzf", updateDir.filePath(packageName()), "-C", updateDir.path()});
+                return;
+            }
+            [[fallthrough]];
         case UpdateStage::Extract:
             updateStage = UpdateStage::None;
             if (ok && replaceBinary()) {
@@ -308,11 +356,30 @@ class Window : public QWidget {
     }
 
     void playNext() {
+#ifdef Q_OS_WIN
+        if (pendingSounds.isEmpty() || !player.source().isEmpty()) return;
+        auto path = pendingSounds.takeFirst();
+        if (path == "system") path = qEnvironmentVariable("SystemRoot") + "/Media/Windows Notify System Generic.wav";
+        if (!QFileInfo(path).isFile()) {
+            status.setText(tr("Sound unavailable: ") + QFileInfo(path).fileName());
+            QTimer::singleShot(0, this, &Window::playNext);
+            return;
+        }
+        player.setSource(QUrl::fromLocalFile(path));
+        player.play();
+#else
         if (playing || pendingSounds.isEmpty()) return;
         const QString ocean = "/usr/share/sounds/ocean/stereo/message-new-instant.oga";
         const QString fallback = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga";
         auto path = pendingSounds.takeFirst();
-        if (path == "system") path = QFile::exists(ocean) ? ocean : fallback;
+        if (path == "system") {
+            path = QFile::exists(ocean) ? ocean : fallback;
+            if (!QFile::exists(path)) {
+                QApplication::beep();
+                QTimer::singleShot(0, this, &Window::playNext);
+                return;
+            }
+        }
         if (!QFileInfo(path).isFile() || !QFileInfo(path).isReadable()) {
             status.setText(tr("Sound unavailable: ") + QFileInfo(path).fileName());
             QTimer::singleShot(0, this, &Window::playNext);
@@ -334,7 +401,11 @@ class Window : public QWidget {
             playing = nullptr;
             playNext();
         });
-        playing->start("paplay", {"--property=media.role=event", path});
+        if (QStandardPaths::findExecutable("paplay").isEmpty() && !QStandardPaths::findExecutable("pw-play").isEmpty())
+            playing->start("pw-play", {path});
+        else
+            playing->start("paplay", {"--property=media.role=event", path});
+#endif
     }
 
     void enqueue(const QStringList &sounds) {
@@ -344,15 +415,29 @@ class Window : public QWidget {
 
     void stopSounds() {
         pendingSounds.clear();
+#ifdef Q_OS_WIN
+        player.stop();
+        player.setSource({});
+#else
         if (!playing) return;
         playing->disconnect(this);
         playing->kill();
         playing->waitForFinished();
         playing->deleteLater();
         playing = nullptr;
+#endif
     }
 
     void notify(const QStringList &messages, const QStringList &sounds) {
+#ifdef Q_OS_WIN
+        tray.showMessage("Nox Alarm", messages.join('\n'), QSystemTrayIcon::Information);
+        if (prefs.sound) enqueue(sounds);
+#else
+        if (QStandardPaths::findExecutable("notify-send").isEmpty() && trayAvailable()) {
+            tray.showMessage("Nox Alarm", messages.join('\n'), QSystemTrayIcon::Information);
+            if (prefs.sound) enqueue(sounds);
+            return;
+        }
         auto *process = new QProcess(this);
         connect(process, &QProcess::errorOccurred, this, [this, process](auto error) {
             if (error == QProcess::FailedToStart) {
@@ -362,13 +447,14 @@ class Window : public QWidget {
         });
         connect(process, &QProcess::finished, this, [this, process, sounds](int code, auto exit) {
             if (code || exit != QProcess::NormalExit)
-                status.setText(tr("Could not send Plasma notification"));
+                status.setText(tr("Could not send notification"));
             else if (prefs.sound) enqueue(sounds);
             process->deleteLater();
         });
         process->start("notify-send", {"-a", "Nox Alarm", "-i", "applications-games",
                                      "-h", "boolean:suppress-sound:true", "--", "Nox Alarm",
                                      messages.join('\n').toHtmlEscaped()});
+#endif
     }
 
     bool updateSnapshot(const QByteArray &page) {
@@ -499,6 +585,16 @@ class Window : public QWidget {
 
 public:
     Window() {
+#ifdef Q_OS_WIN
+        player.setAudioOutput(&audio);
+        connect(&player, &QMediaPlayer::mediaStatusChanged, this, [this](auto media) {
+            if (media != QMediaPlayer::EndOfMedia && media != QMediaPlayer::InvalidMedia) return;
+            if (media == QMediaPlayer::InvalidMedia)
+                status.setText(tr("Could not play: ") + player.source().fileName());
+            player.setSource({});
+            QTimer::singleShot(0, this, &Window::playNext);
+        });
+#endif
         setWindowTitle(appTitle());
         resize(720, 460);
         setWindowIcon(QIcon::fromTheme("applications-games", style()->standardIcon(QStyle::SP_ComputerIcon)));
@@ -514,6 +610,9 @@ public:
         connect(&updates, &QPushButton::clicked, this, &Window::checkUpdates);
         connect(&updater, &QProcess::finished, this,
                 [this](int code, auto exit) { updateFinished(code, exit); });
+        connect(&updater, &QProcess::errorOccurred, this, [this](auto error) {
+            if (error == QProcess::FailedToStart) updateFinished(-1, QProcess::CrashExit);
+        });
         bar->addWidget(&refresh);
         layout->addLayout(bar);
         layout->addWidget(&tabs);
@@ -634,6 +733,17 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setOrganizationName("NoxAlarm");
     app.setApplicationName("Nox Alarm");
+#ifdef Q_OS_WIN
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, app.applicationDirPath());
+#endif
+    if (app.arguments().contains("--smoke-test")) {
+        Window probe;
+        setLanguage(Korean);
+        if (Window::tr("Settings") != "설정") return 1;
+        setLanguage(Russian);
+        return Window::tr("Settings") == "Настройки" && probe.windowTitle() == appTitle() ? 0 : 1;
+    }
     app.setQuitOnLastWindowClosed(false);
 #ifdef NOX_TEST
     QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -668,6 +778,7 @@ int main(int argc, char **argv) {
 #endif
 }
 
-// Generated meta-object code for Q_OBJECT classes (make builds it into .build/).
-#include ".build/moc_main.cpp"
-#include ".build/moc_preferences.cpp"
+#include "main.moc"
+#ifndef NOX_CMAKE
+#include ".build/generated_preferences.inc"
+#endif

@@ -22,14 +22,47 @@
 #include <QVBoxLayout>
 #include <functional>
 
+inline QString appImagePath() {
+#ifdef Q_OS_LINUX
+    const auto image = qEnvironmentVariable("APPIMAGE");
+    const auto mount = qEnvironmentVariable("APPDIR");
+    if (!mount.isEmpty() && QCoreApplication::applicationFilePath().startsWith(mount + '/'))
+        return image;
+#endif
+    return {};
+}
+
 namespace Autostart {
+#ifdef Q_OS_WIN
+inline QString path() {
+    return "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+}
+
+inline QString entry() {
+    return '"' + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + "\" --autostart";
+}
+
+inline bool enabled() {
+    return QSettings(path(), QSettings::NativeFormat).value("NoxAlarm").toString() == entry();
+}
+
+inline bool setEnabled(bool enable) {
+    QSettings run(path(), QSettings::NativeFormat);
+    if (run.contains("NoxAlarm") && !enabled()) return false;
+    if (enable) run.setValue("NoxAlarm", entry());
+    else run.remove("NoxAlarm");
+    run.sync();
+    return run.status() == QSettings::NoError;
+}
+#else
 inline QString path() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
         + "/autostart/nox-alarm.desktop";
 }
 
 inline QByteArray entry() {
-    auto program = QCoreApplication::applicationFilePath();
+    auto program = appImagePath();
+    if (program.isEmpty()) program = QCoreApplication::applicationFilePath();
     program.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("`", "\\`");
     program.replace("\\", "\\\\").replace("%", "%%").replace("\n", "\\n").replace("\r", "\\r");
     return "[Desktop Entry]\nType=Application\nName=Nox Alarm\nIcon=applications-games\n"
@@ -53,6 +86,7 @@ inline bool setEnabled(bool enable) {
     file.remove();
     return false;
 }
+#endif
 }
 
 class SettingsDialog : public QDialog {
@@ -91,7 +125,7 @@ public:
         : QDialog(parent) {
         autostart.setText(tr("Start Nox Alarm at login"));
         inTray.setText(tr("Start in the tray"));
-        sound.setText(tr("Play sounds for Plasma notifications"));
+        sound.setText(tr("Play notification sounds"));
         hideHosts.setText(tr("Hide the Hosts tab"));
         hideIgnored.setText(tr("Also hide these players in lists"));
         setWindowTitle(tr("Nox Alarm Settings"));
@@ -122,7 +156,7 @@ public:
         pollRow->addWidget(&pollInterval);
         pollRow->addStretch();
         general->addLayout(pollRow);
-        general->addWidget(new QLabel(tr("<b>Plasma notifications</b>")));
+        general->addWidget(new QLabel(tr("<b>Notifications</b>")));
         for (int i = 0; i < EventCount; ++i) {
             events[i] = new QCheckBox(eventLabel(i));
             events[i]->setChecked(prefs.events[i]);
@@ -216,8 +250,7 @@ public:
         }
 
         auto *sounds = page(tr("Sounds"));
-        auto *hint = new QLabel(tr("The main sound switch is on the first tab. Preview works even when notifications are off. "
-                                "For both, unmute Notification Sounds in Plasma audio settings."));
+        auto *hint = new QLabel(tr("The main sound switch is on the first tab. Preview works even when notifications are off."));
         hint->setWordWrap(true);
         sounds->addWidget(hint);
         auto *rows = new QGridLayout;

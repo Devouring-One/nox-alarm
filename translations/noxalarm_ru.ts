@@ -107,8 +107,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="94" />
-        <source>Play sounds for Plasma notifications</source>
-        <translation>Звук при уведомлении Plasma</translation>
+        <source>Play notification sounds</source>
+        <translation>Воспроизводить звуки уведомлений</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="95" />
@@ -152,8 +152,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="125" />
-        <source>&lt;b&gt;Plasma notifications&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Уведомления Plasma&lt;/b&gt;</translation>
+        <source>&lt;b&gt;Notifications&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Уведомления&lt;/b&gt;</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="149" />
@@ -236,8 +236,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="219" />
-        <source>The main sound switch is on the first tab. Preview works even when notifications are off. For both, unmute Notification Sounds in Plasma audio settings.</source>
-        <translation>Общий переключатель звука — на вкладке «События и вид». Прослушивание работает и при выключенных уведомлениях. Для обоих режимов включите «Звуки уведомлений» в настройках звука Plasma.</translation>
+        <source>The main sound switch is on the first tab. Preview works even when notifications are off.</source>
+        <translation>Общий переключатель звука — на вкладке «События и вид». Прослушивание работает и при выключенных уведомлениях.</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="232" />
@@ -437,8 +437,8 @@
     </message>
     <message>
         <location filename="../main.cpp" line="365" />
-        <source>Could not send Plasma notification</source>
-        <translation>Не удалось отправить уведомление Plasma</translation>
+        <source>Could not send notification</source>
+        <translation>Не удалось отправить уведомление</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="421" />

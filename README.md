@@ -1,16 +1,22 @@
-# Nox Alarm for KDE Plasma
+# Nox Alarm
 
 Monitors XWIS Nox servers and notifies you about players joining/leaving the
 network, games being created/closed, and player-count thresholds being crossed.
 
 ## Run
 
-```sh
-./nox-alarm
-```
+Download the x86-64 package for your system from [Releases](https://github.com/Devouring-One/nox-alarm/releases).
 
-Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
-(sound). No compiler needed to run.
+- **Windows 10/11** (1809 or newer): extract the entire ZIP into a writable folder
+  and run `nox-alarm.exe`. Keep the DLLs and plugin folders alongside it. Uses
+  Windows curl, PowerShell and the current user's login settings.
+- **Linux AppImage**: `chmod +x nox-alarm-linux-x86_64.AppImage` and run it.
+  Qt is bundled. If FUSE is unavailable, use `--appimage-extract-and-run`.
+- **Linux tar.gz**: extract and run `./nox-alarm` with system Qt 6 Widgets.
+
+On Linux, install `curl`, `notify-send` (libnotify) and `paplay` or `pw-play`
+for sound. Without a tray (e.g. stock GNOME), minimizing uses the taskbar and
+closing the window exits. Autostart uses XDG desktop entries.
 
 ## How it works
 
@@ -26,11 +32,14 @@ Requires Qt 6 Widgets, `curl`, `notify-send` (notifications) and `paplay`
   never triggers notifications.
 - **Check for updates** compares the embedded version against the latest
   GitHub release and, on request, downloads and installs it in place (the
-  archive is verified with SHA-256 before the binary is replaced).
+  download is verified with SHA-256 before replacement). Keep the app in a
+  writable location. Windows updates the portable folder; Linux keeps the
+  current package format.
 
 ## Settings
 
-Stored in `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
+Windows stores preferences in `NoxAlarm/Nox Alarm.ini` next to the executable.
+Linux uses `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
 (default `~/.config/NoxAlarm/Nox Alarm.conf`).
 
 - **Events and display** — autostart at login (with optional start-in-tray),
@@ -49,18 +58,20 @@ Stored in `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
 
 ## Rebuilding
 
-`make` uses local Qt and Rust headers from `.build/usr`. To recreate that
-directory on Ubuntu 26.04 with `g++`, `make` and `libllvm21`:
+Portable builds use CMake 3.21+, Rust and Qt 6.8 with Widgets and `lrelease`.
+On Windows use MSVC x64, the MSVC Rust toolchain and Qt Multimedia.
 
 ```sh
-mkdir -p .build
-(
-  cd .build || exit 1
-  apt download rustc-1.93 libstd-rust-1.93-dev libstd-rust-1.93 qt6-base-dev &&
-  for f in *.deb; do dpkg-deb -x "$f" . || exit 1; done
-)
-make
+cmake -S . -B .build/cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build .build/cmake --config Release
+```
+
+For the Linux archive and tests (Ubuntu 24.04 with Rust installed):
+
+```sh
+sudo apt install g++ make pkg-config qt6-base-dev qt6-qpa-plugins qt6-l10n-tools sound-theme-freedesktop
 make test
+make package
 ```
 
 Verify decoding against a live snapshot:
