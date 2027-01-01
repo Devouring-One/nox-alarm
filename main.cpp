@@ -26,7 +26,6 @@
 #include <QAudioOutput>
 #include <QMediaPlayer>
 #else
-#include <QTemporaryFile>
 #include <cstdio>
 #endif
 #include <algorithm>
@@ -738,7 +737,10 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, app.applicationDirPath());
 #endif
     if (app.arguments().contains("--smoke-test")) {
+        if (qEnvironmentVariableIsSet("APPIMAGE") && appImagePath().isEmpty()) return 1;
         Window probe;
+        probe.show();
+        app.processEvents();
         setLanguage(Korean);
         if (Window::tr("Settings") != "설정") return 1;
         setLanguage(Russian);
