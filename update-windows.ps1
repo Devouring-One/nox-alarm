@@ -9,7 +9,7 @@ try {
     if ($parent -and !$parent.WaitForExit(30000)) { throw 'Nox Alarm is still running.' }
     Expand-Archive -LiteralPath (Join-Path $stage 'nox-alarm-windows-x86_64.zip') -DestinationPath $stage
     $source = Join-Path $stage 'nox-alarm-windows-x86_64'
-    foreach ($file in 'nox-alarm.exe', 'Qt6Core.dll', 'platforms\qwindows.dll') {
+    foreach ($file in 'nox-alarm.exe', 'curl.exe', 'Qt6Core.dll', 'platforms\qwindows.dll') {
         if (!(Test-Path -LiteralPath (Join-Path $source $file) -PathType Leaf)) { throw "Missing $file" }
     }
     # Replace only files shipped in the ZIP. Leave settings and other user files alone.

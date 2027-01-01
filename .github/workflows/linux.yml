@@ -98,6 +98,16 @@ jobs:
           $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
           if (!$crt) { throw 'MSVC runtime not found' }
           Copy-Item "$($crt.FullName)/*.dll" $dir
+          # Wine may lack System32/curl.exe, and Windows builds vary in gzip support.
+          $curl = 'curl-8.24.0_5-win64-mingw'
+          Invoke-WebRequest "https://curl.se/windows/dl-8.24.0_5/$curl.zip" -OutFile curl.zip
+          if ((Get-FileHash curl.zip).Hash -ne '601c5d07538d7dfe3350f4c73c6ed6a49b21a6cf2c8d072fb609fb1cb8340042') {
+            throw 'Unexpected curl archive checksum'
+          }
+          Expand-Archive curl.zip -DestinationPath tools
+          Copy-Item "tools/$curl/bin/curl.exe" $dir
+          New-Item -ItemType Directory "$dir/curl-licenses"
+          Copy-Item "tools/$curl/COPYING.txt", "tools/$curl/dep" "$dir/curl-licenses" -Recurse
           Compress-Archive $dir $env:PACKAGE
           $hash = (Get-FileHash $env:PACKAGE).Hash.ToLowerInvariant()
           "$hash  $env:PACKAGE" | Set-Content -Encoding ascii "$env:PACKAGE.sha256"
@@ -106,6 +116,7 @@ jobs:
           $env:NOX_TARGET = (Resolve-Path $dir).Path
           New-Item -ItemType Directory $env:NOX_STAGE
           Copy-Item $env:PACKAGE $env:NOX_STAGE
+          Remove-Item "$dir/curl.exe"
           Set-Content "$dir/nox-alarm.exe" 'previous version'
           Set-Content "$dir/test.ini" 'preserve'
           $env:NOX_PID = '2147483647'

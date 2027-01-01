@@ -84,7 +84,7 @@ static QString packageName() {
 
 static QString curlProgram() {
 #ifdef Q_OS_WIN
-    return qEnvironmentVariable("SystemRoot") + "/System32/curl.exe";
+    return QCoreApplication::applicationDirPath() + "/curl.exe";
 #else
     return "curl";
 #endif
@@ -738,6 +738,9 @@ int main(int argc, char **argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, app.applicationDirPath());
 #endif
     if (app.arguments().contains("--smoke-test")) {
+#ifdef Q_OS_WIN
+        if (QProcess::execute(curlProgram(), {"-q", "--compressed", "--version"}) != 0) return 1;
+#endif
         if (qEnvironmentVariableIsSet("APPIMAGE") && appImagePath().isEmpty()) return 1;
         Window probe;
         probe.show();

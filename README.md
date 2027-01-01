@@ -8,8 +8,9 @@ network, games being created/closed, and player-count thresholds being crossed.
 Download the x86-64 package for your system from [Releases](https://github.com/Devouring-One/nox-alarm/releases).
 
 - **Windows 10/11** (1809 or newer): extract the entire ZIP into a writable folder
-  and run `nox-alarm.exe`. Keep the DLLs and plugin folders alongside it. Uses
-  Windows curl, PowerShell and the current user's login settings.
+  and run `nox-alarm.exe`. Keep the bundled `curl.exe`, DLLs and plugin folders
+  alongside it. Installing updates requires Windows PowerShell, which may not
+  be available under Wine.
 - **Linux AppImage**: `chmod +x nox-alarm-linux-x86_64.AppImage` and run it.
   Qt is bundled. If FUSE is unavailable, use `--appimage-extract-and-run`.
 - **Linux tar.gz**: extract and run `./nox-alarm` with system Qt 6 Widgets.
