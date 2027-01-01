@@ -1,5 +1,8 @@
 <!DOCTYPE RCC>
 <RCC version="1.0">
+    <qresource prefix="/">
+        <file alias="defaults.ini">../defaults.ini</file>
+    </qresource>
     <qresource prefix="/i18n">
         <file alias="ru.qm">noxalarm_ru.qm</file>
         <file alias="ko.qm">noxalarm_ko.qm</file>

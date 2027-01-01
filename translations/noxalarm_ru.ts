@@ -96,6 +96,10 @@
 <context>
     <name>SettingsDialog</name>
     <message>
+        <source>Restore defaults</source>
+        <translation>Вернуть настройки по умолчанию</translation>
+    </message>
+    <message>
         <location filename="../preferences.h" line="92" />
         <source>Start Nox Alarm at login</source>
         <translation>Автозапуск</translation>
@@ -117,8 +121,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="96" />
-        <source>Also hide these players in lists</source>
-        <translation>Также скрывать этих игроков в списках</translation>
+        <source>Also hide these players on the Players tab</source>
+        <translation>Также скрывать этих игроков на вкладке «Игроки»</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="97" />
@@ -300,6 +304,10 @@
 </context>
 <context>
     <name>Window</name>
+    <message>
+        <source>Start Nox Alarm automatically at login?</source>
+        <translation>Запускать Nox Alarm автоматически при входе в систему?</translation>
+    </message>
     <message>
         <location filename="../main.cpp" line="111" />
         <source>Fetching XWIS data…</source>

@@ -43,6 +43,11 @@ Windows stores preferences in `NoxAlarm/Nox Alarm.ini` next to the executable.
 Linux uses `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
 (default `~/.config/NoxAlarm/Nox Alarm.conf`).
 
+New profiles use the embedded [defaults.ini](defaults.ini). The first launch
+asks before enabling login startup. Login launches start in the tray when
+available; manual launches open the window. **Restore defaults** previews the
+factory settings until you click **Save**. It leaves login registration alone.
+
 - **Events and display** — autostart at login (with optional start-in-tray),
   toggles for join/leave, game enter/leave and game create/close events,
   hide the hosts tab, polling interval (30/60 s), sound for all notifications. Interface language
@@ -51,7 +56,8 @@ Linux uses `$XDG_CONFIG_HOME/NoxAlarm/Nox Alarm.conf`
   (excluding the host) crosses from ≤ X to > X. Ignored players count toward
   the total.
 - **Ignore** — per-player filtering of events and notifications; case-
-  insensitive. Also hides names in lists.
+  insensitive. Optionally hides names on the Players tab only. Games and Hosts
+  still show all names.
 - **Columns** — visible fields, sorting and per-tab drag-and-drop column order
   for players, hosts and games tables.
 - **Sounds** — per-event sound selection (system, silent, or a file); short

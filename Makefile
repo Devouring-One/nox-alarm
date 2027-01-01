@@ -27,7 +27,7 @@ nox-alarm: $(SOURCES)
 .build/libxwis.a: xwis.rs | .build
 	$(RUSTC) --edition 2021 -O --crate-type staticlib $< -o $@
 
-.build/qrc_i18n.cpp: $(TRANSLATIONS) translations/i18n.qrc | .build
+.build/qrc_i18n.cpp: $(TRANSLATIONS) translations/i18n.qrc defaults.ini | .build
 	$(LRELEASE) $(TRANSLATIONS)
 	$(RCC) translations/i18n.qrc -o $@
 

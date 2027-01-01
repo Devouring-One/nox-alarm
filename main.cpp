@@ -531,11 +531,11 @@ class Window : public QWidget {
         }
         QHash<QString, QStringList> guests;
         for (const auto &user : current.users) {
-            if (prefs.hideIgnored && prefs.ignores(user.name)) continue;
             QStringList cells{user.name};
             if (!user.host) {
-                cells << location(user.channel);
                 guests[user.channel.toCaseFolded()].append(user.name);
+                if (prefs.hideIgnored && prefs.ignores(user.name)) continue;
+                cells << location(user.channel);
             }
             cells << user.channel;
             auto *item = new QTreeWidgetItem(user.host ? &hosts : &players, cells);
@@ -547,8 +547,7 @@ class Window : public QWidget {
             }
         }
         for (const auto &[key, game] : current.games.asKeyValueRange()) {
-            const auto owner = prefs.hideIgnored && prefs.ignores(game.owner) ? QString() : game.owner;
-            auto *item = new QTreeWidgetItem(&games, {game.channel, owner, game.title,
+            auto *item = new QTreeWidgetItem(&games, {game.channel, game.owner, game.title,
                                                      guests.value(key).join(", "), game.sku});
             item->setData(5, Qt::DisplayRole, current.counts.value(key));
             for (int i = 0; i < game.details.size(); ++i)
@@ -574,12 +573,20 @@ class Window : public QWidget {
     }
 
     void settings() {
-        SettingsDialog dialog(this, prefs, current, [this](const QString &path) { enqueue({path}); });
-        if (dialog.exec() == QDialog::Accepted) {
+        auto draft = prefs;
+        for (;;) {
+            SettingsDialog dialog(this, draft, current, [this](const QString &path) { enqueue({path}); });
+            const int result = dialog.exec();
+            if (result == SettingsDialog::RestoreDefaults) {
+                draft = Preferences(Preferences::Source::Defaults);
+                continue;
+            }
+            if (result != QDialog::Accepted) return;
             const bool hadSound = prefs.sound;
             dialog.apply(prefs);
             if (hadSound && !prefs.sound) stopSounds();
             applySettings();
+            return;
         }
     }
 
@@ -710,8 +717,26 @@ public:
         if (!autostart || !prefs.startInTray || !trayAvailable()) show();
     }
 
+    void initializePreferences(bool autostart) {
+        if (!QSettings().allKeys().isEmpty()) return;
+        if (!prefs.save()) {
+            QMessageBox::warning(this, "Nox Alarm", tr("Could not save settings"));
+            return;
+        }
+        if (autostart || Autostart::enabled()) return;
+        if (QMessageBox::question(this, "Nox Alarm", tr("Start Nox Alarm automatically at login?"),
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes
+            && !Autostart::setEnabled(true)) {
+            QMessageBox::warning(this, "Nox Alarm",
+                SettingsDialog::tr("Could not change autostart. Check permissions or an existing entry:") +
+                "\n" + Autostart::path());
+        }
+    }
+
     void start() {
-        showAtStartup(QCoreApplication::arguments().contains("--autostart"));
+        const bool autostart = QCoreApplication::arguments().contains("--autostart");
+        showAtStartup(autostart);
+        initializePreferences(autostart);
         timer.start(prefs.interval * 1000);
         fetch();
     }
@@ -773,7 +798,6 @@ int main(int argc, char **argv) {
         return 0;
     }
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
-    QSettings().setValue("notifications", true);
 #endif
     Window window;
 #ifdef NOX_TEST

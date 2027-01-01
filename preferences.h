@@ -120,6 +120,8 @@ class SettingsDialog : public QDialog {
     }
 
 public:
+    static constexpr int RestoreDefaults = 2;
+
     SettingsDialog(QWidget *parent, const Preferences &prefs, const Snapshot &snapshot,
                    std::function<void(QString)> preview)
         : QDialog(parent) {
@@ -127,7 +129,7 @@ public:
         inTray.setText(tr("Start in the tray"));
         sound.setText(tr("Play notification sounds"));
         hideHosts.setText(tr("Hide the Hosts tab"));
-        hideIgnored.setText(tr("Also hide these players in lists"));
+        hideIgnored.setText(tr("Also hide these players on the Players tab"));
         setWindowTitle(tr("Nox Alarm Settings"));
         resize(740, 490);
         auto *layout = new QVBoxLayout(this);
@@ -291,6 +293,8 @@ public:
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
         buttons->button(QDialogButtonBox::Save)->setText(tr("Save"));
         buttons->button(QDialogButtonBox::Cancel)->setText(tr("Cancel"));
+        auto *reset = buttons->addButton(tr("Restore defaults"), QDialogButtonBox::ResetRole);
+        connect(reset, &QPushButton::clicked, this, [this] { done(RestoreDefaults); });
         layout->addWidget(buttons);
         for (auto *button : findChildren<QPushButton *>()) button->setAutoDefault(false);
         connect(buttons, &QDialogButtonBox::accepted, this, [this] {

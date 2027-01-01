@@ -86,8 +86,12 @@ struct Preferences {
         return false;
     }
 
-    Preferences() {
-        QSettings s;
+    enum class Source { User, Defaults };
+
+    explicit Preferences(Source source = Source::User) {
+        QSettings user;
+        QSettings defaults(":/defaults.ini", QSettings::IniFormat);
+        const auto &s = source == Source::Defaults || user.allKeys().isEmpty() ? defaults : user;
         const auto code = s.value("language", "en").toString();
         if (code == "ru") locale = Russian;
         if (code == "ko") locale = Korean;

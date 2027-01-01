@@ -42,6 +42,7 @@ set_target_properties(xwis PROPERTIES IMPORTED_LOCATION "${RUST_LIB}")
 add_dependencies(xwis xwis-build)
 
 qt_add_executable(nox-alarm main.cpp preferences.h monitor.h)
+qt_add_resources(nox-alarm defaults PREFIX "/" FILES defaults.ini)
 target_compile_definitions(nox-alarm PRIVATE NOX_CMAKE NOX_VERSION="${NOX_VERSION}")
 target_link_libraries(nox-alarm PRIVATE Qt6::Widgets xwis)
 if(WIN32)

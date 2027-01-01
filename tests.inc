@@ -129,7 +129,42 @@ int runTests(Window &w, const QString &configPath) {
     assert(w.prefs.locale == English && w.options.text() == "Settings");
     assert(w.minimize.text() == "Minimize to tray" && w.tabs.tabText(0) == "Games");
     assert(Autostart::path() == configPath + "/autostart/nox-alarm.desktop");
-    assert(!QFile::exists(Autostart::path()) && !w.prefs.startInTray);
+    assert(w.prefs.startInTray && w.prefs.interval == 30 && w.prefs.sound);
+    assert(w.prefs.hideIgnored && !w.tabs.isTabVisible(2));
+    assert(w.prefs.events[Online] && w.prefs.events[Joined]
+           && std::count(w.prefs.events.begin(), w.prefs.events.end(), true) == 2);
+    assert(w.prefs.ignores("Probe42") && w.prefs.ignores("noxbotman") && w.prefs.ignores("zoaedk"));
+    QTimer::singleShot(0, [] {
+        auto *prompt = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        assert(prompt);
+        prompt->button(QMessageBox::No)->click();
+    });
+    w.initializePreferences(false);
+    assert(!QFile::exists(Autostart::path()) && !QSettings().allKeys().isEmpty());
+    // Use a custom online-only profile for the notification and sound tests below.
+    w.prefs.events[Joined] = false;
+    w.prefs.sound = w.prefs.hideIgnored = w.prefs.hideHosts = false;
+    w.prefs.ignored.clear();
+    w.prefs.interval = 60;
+    w.applySettings();
+    w.initializePreferences(false);
+    const Preferences customProfile;
+    assert(!customProfile.sound && !customProfile.events[Joined] && customProfile.ignored.isEmpty());
+    assert(customProfile.interval == 60);
+    QTimer::singleShot(0, [] {
+        auto *dialog = QApplication::activeModalWidget();
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        for (auto *button : buttons->buttons())
+            if (buttons->buttonRole(button) == QDialogButtonBox::ResetRole) button->click();
+        QTimer::singleShot(0, [] {
+            auto *preview = QApplication::activeModalWidget();
+            assert(preview->findChild<QComboBox *>("pollInterval")->currentData() == 30);
+            assert(preview->findChild<QListWidget *>("ignored")->count() == 3);
+            preview->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+        });
+    });
+    w.settings();
+    assert(w.prefs.interval == 60 && Preferences().ignored.isEmpty());
     auto setLogin = [&w](bool enable) {
         SettingsDialog dialog(&w, w.prefs, w.current, [](QString) {});
         auto *login = dialog.findChild<QCheckBox *>("autostart");
@@ -277,7 +312,12 @@ int runTests(Window &w, const QString &configPath) {
     assert(!w.tabs.isTabVisible(2) && w.tabs.isTabVisible(1) && w.players.topLevelItemCount() == 1);
     assert(w.tabs.currentWidget() == &w.games && w.tabs.tabText(0) == "Игры · 1");
     assert(w.tabs.tabText(1) == "Игроки · 1" && w.tray.toolTip().contains("Игроки · 1\nИгры · 1"));
-    assert(w.games.topLevelItem(0)->text(3).isEmpty());
+    assert(w.games.topLevelItem(0)->text(3) == "Guest");
+    w.prefs.ignored << "b*";
+    w.render();
+    assert(w.games.topLevelItem(0)->text(1) == "B");
+    assert(w.hosts.topLevelItemCount() == 1 && w.hosts.topLevelItem(0)->text(0) == "B");
+    w.prefs.ignored.removeLast();
     assert(w.games.topLevelItem(0)->text(5) == "1");
     assert(w.updateSnapshot(next) && !w.findChild<QProcess *>());
     assert(!w.updateSnapshot("broken") && w.updateSnapshot(next) && !w.findChild<QProcess *>());

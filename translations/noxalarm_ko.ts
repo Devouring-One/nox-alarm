@@ -96,6 +96,10 @@
 <context>
     <name>SettingsDialog</name>
     <message>
+        <source>Restore defaults</source>
+        <translation>기본값 복원</translation>
+    </message>
+    <message>
         <location filename="../preferences.h" line="92" />
         <source>Start Nox Alarm at login</source>
         <translation>로그인 시 Nox Alarm 시작</translation>
@@ -117,8 +121,8 @@
     </message>
     <message>
         <location filename="../preferences.h" line="96" />
-        <source>Also hide these players in lists</source>
-        <translation>목록에서도 이 플레이어 숨기기</translation>
+        <source>Also hide these players on the Players tab</source>
+        <translation>플레이어 탭에서도 이 플레이어 숨기기</translation>
     </message>
     <message>
         <location filename="../preferences.h" line="97" />
@@ -300,6 +304,10 @@
 </context>
 <context>
     <name>Window</name>
+    <message>
+        <source>Start Nox Alarm automatically at login?</source>
+        <translation>로그인할 때 Nox Alarm을 자동으로 시작할까요?</translation>
+    </message>
     <message>
         <location filename="../main.cpp" line="111" />
         <source>Fetching XWIS data…</source>
